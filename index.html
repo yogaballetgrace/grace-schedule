@@ -1,0 +1,4264 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GRÂCE スケジュール管理</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;1,300&family=Noto+Sans+JP:wght@300;400;500&display=swap');
+
+  :root {
+    --pink:    #f7c5d0;
+    --pink-d:  #e8869a;
+    --lavender:#d5c8e8;
+    --mint:    #b8e4d8;
+    --sky:     #b8d8f0;
+    --yellow:  #f5e6a0;
+    --peach:   #f5cfa0;
+    --coral:   #f0a898;
+    --green:   #b8e0b0;
+    --gray:    #e8e8e8;
+    --gold:    #c8a86e;
+    --cream:   #fdf8f2;
+    --dark:    #3a2e28;
+    --text:    #4a3f38;
+    --border:  #e0d0c0;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--cream);
+    color: var(--text);
+    font-size: 15px;
+  }
+
+  /* ── ヘッダー ── */
+  header {
+    background: var(--dark);
+    color: #fff;
+    text-align: center;
+    padding: 18px 20px 14px;
+  }
+  header .logo {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 34px;
+    font-weight: 300;
+    letter-spacing: 0.25em;
+    color: var(--gold);
+  }
+  header .sub {
+    font-size: 12px;
+    letter-spacing: 0.3em;
+    opacity: 0.7;
+    margin-top: 2px;
+  }
+
+  /* ── モード切替 ── */
+  .mode-bar {
+    display: flex;
+    justify-content: center;
+    gap: 0;
+    background: #fff;
+    border-bottom: 2px solid var(--border);
+    padding: 0 20px;
+  }
+  .mode-bar button {
+    padding: 12px 28px;
+    border: none;
+    background: none;
+    cursor: pointer;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+    letter-spacing: 0.1em;
+    color: #999;
+    border-bottom: 3px solid transparent;
+    margin-bottom: -2px;
+    transition: all 0.2s;
+  }
+  .mode-bar button.active {
+    color: var(--dark);
+    border-bottom-color: var(--gold);
+    font-weight: 500;
+  }
+
+  /* ── ビュー ── */
+  .view { display: none; padding: 20px; }
+  .view.active { display: block; }
+
+  /* ── スケジュール表示 ── */
+  .schedule-header {
+    text-align: center;
+    margin-bottom: 16px;
+  }
+  .schedule-header h2 {
+    font-family: 'Cormorant Garamond', serif;
+    font-size: 26px;
+    font-weight: 300;
+    color: var(--dark);
+    letter-spacing: 0.15em;
+  }
+  .schedule-header .month-label {
+    display: inline-block;
+    background: var(--dark);
+    color: var(--gold);
+    font-size: 13px;
+    letter-spacing: 0.2em;
+    padding: 4px 20px;
+    margin-top: 4px;
+  }
+
+  /* 拠点タブ */
+  .studio-tabs {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 14px;
+    flex-wrap: wrap;
+  }
+  .studio-tabs button {
+    padding: 9px 20px;
+    border: 1.5px solid var(--border);
+    background: #fff;
+    border-radius: 20px;
+    cursor: pointer;
+    font-size: 13px;
+    font-family: 'Noto Sans JP', sans-serif;
+    color: #888;
+    transition: all 0.2s;
+  }
+  .studio-tabs button.active {
+    background: var(--dark);
+    color: #fff;
+    border-color: var(--dark);
+  }
+
+  /* カレンダーグリッド */
+  .calendar-wrap {
+    overflow-x: auto;
+  }
+  table.schedule {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 700px;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  }
+  table.schedule th {
+    background: var(--dark);
+    color: #fff;
+    text-align: center;
+    padding: 10px 4px;
+    font-weight: 400;
+    font-size: 14px;
+    letter-spacing: 0.08em;
+    border: 1px solid #555;
+  }
+  table.schedule th.time-col { width: 62px; background: #555; }
+  table.schedule th.sun { background: #b04050; }
+  table.schedule th.sat { background: #3060a0; }
+
+  table.schedule td {
+    border: 1px solid var(--border);
+    vertical-align: top;
+    padding: 2px;
+    height: 68px;
+    width: calc((100% - 62px) / 7);
+    position: relative;
+  }
+  table.schedule td.time-cell {
+    background: #f5f0ea;
+    text-align: center;
+    vertical-align: middle;
+    font-size: 13px;
+    color: #888;
+    width: 62px;
+    padding: 4px;
+  }
+  /* 1週間クラスが無い時間帯は圧縮して表示 */
+  table.schedule tr.empty-slot td { height: 22px; padding: 0 2px; }
+  table.schedule tr.empty-slot td.time-cell { font-size: 10px; color: #bbb; }
+
+  table.schedule td.sun-col { background: #fff5f5; }
+  table.schedule td.sat-col { background: #f5f8ff; }
+
+  /* クラスセル */
+  .class-cell {
+    border-radius: 4px;
+    padding: 5px 6px;
+    font-size: 12px;
+    line-height: 1.4;
+    cursor: pointer;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    transition: opacity 0.15s;
+    position: relative;
+  }
+  .class-cell:hover { opacity: 0.85; }
+  .class-cell .class-name, .class-cell .class-teacher, .class-cell .class-note {
+    overflow-wrap: anywhere;
+  }
+  .class-cell .class-name { font-weight: 500; font-size: 13px; }
+  .class-cell .class-teacher { font-size: 11px; opacity: 0.8; margin-top: 2px; }
+  .class-cell .class-note { font-size: 11px; opacity: 0.75; font-style: italic; }
+  .class-cell .class-time {
+    display: inline-block;
+    margin-top: 3px;
+    padding: 1px 7px;
+    border-radius: 3px;
+    background: rgba(255,255,255,0.78);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    opacity: 1;
+  }
+  .childcare-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 6px;
+    border-radius: 8px;
+    margin-top: 3px;
+    font-style: normal;
+  }
+  .childcare-ok  { background: rgba(255,255,255,0.7); color: #1a6040; }
+  .childcare-no  { background: rgba(0,0,0,0.08);      color: #884444; }
+  .online-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 6px;
+    border-radius: 8px;
+    margin-top: 3px;
+    font-style: normal;
+    background: rgba(255,255,255,0.75);
+    color: #1a3878;
+  }
+  .event-ribbon {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 3px;
+    margin-bottom: 3px;
+    background: #c04060;
+    color: #fff;
+    letter-spacing: 0.06em;
+  }
+  .tag-badge {
+    display: inline-block;
+    font-size: 10px;
+    font-weight: 700;
+    padding: 1px 6px;
+    border-radius: 3px;
+    margin-right: 3px;
+    margin-bottom: 3px;
+    color: #fff;
+    letter-spacing: 0.04em;
+    font-style: normal;
+  }
+  td.addable-cell:hover { background: rgba(58,46,40,.06) !important; box-shadow: inset 0 0 0 1px rgba(58,46,40,.2); }
+  td.addable-cell:hover::after { content: '＋'; color: #b9a88a; font-size: 18px; display: block; text-align: center; line-height: 1; }
+  .tag-new  { background: #e0483c; }
+  .tag-osusume { background: #e08a1e; }
+  .tag-ninki   { background: #c0399a; }
+  .tag-aroma   { background: #e86b9a; }
+  /* イベントのクラスセルは枠線を強調 */
+  .class-cell.is-event {
+    outline: 2px solid #c04060;
+    outline-offset: -2px;
+  }
+
+  /* カラーパレット */
+  .color-pink     { background: var(--pink);     color: #6a2030; }
+  .color-lavender { background: var(--lavender); color: #3a2860; }
+  .color-mint     { background: var(--mint);     color: #1a5040; }
+  .color-sky      { background: var(--sky);      color: #1a3060; }
+  .color-yellow   { background: var(--yellow);   color: #5a4010; }
+  .color-peach    { background: var(--peach);    color: #6a3010; }
+  .color-coral    { background: var(--coral);    color: #6a1808; }
+  .color-green    { background: var(--green);    color: #1a4018; }
+  .color-gray     { background: var(--gray);     color: #444; }
+
+  /* 凡例 */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+    padding: 14px 16px;
+    background: #fff;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .legend-dot {
+    width: 16px; height: 16px;
+    border-radius: 3px;
+    flex-shrink: 0;
+  }
+
+  /* ── データ入力フォーム ── */
+  .form-section {
+    background: #fff;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    padding: 20px;
+    margin-bottom: 20px;
+  }
+  .form-section h3 {
+    font-size: 15px;
+    letter-spacing: 0.1em;
+    color: var(--dark);
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+    margin-bottom: 16px;
+  }
+
+  .month-selector {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .month-selector input[type=month] {
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 15px;
+    color: var(--text);
+  }
+  .month-selector label { font-size: 14px; color: #888; }
+
+  /* テーブル入力 */
+  .input-table-wrap { overflow-x: auto; }
+  table.input-table {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 1900px;
+  }
+  table.input-table th {
+    background: #f5f0ea;
+    padding: 10px 10px;
+    font-size: 13px;
+    font-weight: 500;
+    border: 1px solid var(--border);
+    text-align: left;
+    white-space: nowrap;
+  }
+  table.input-table td {
+    border: 1px solid var(--border);
+    padding: 4px;
+  }
+  table.input-table td select,
+  table.input-table td input[type=text],
+  table.input-table td input[type=time] {
+    width: 100%;
+    padding: 7px 8px;
+    border: none;
+    background: transparent;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+    color: var(--text);
+    outline: none;
+  }
+  table.input-table td select:focus,
+  table.input-table td input:focus {
+    background: #fff8f0;
+    border-radius: 3px;
+  }
+  table.input-table tr:hover td { background: #fffaf5; }
+
+  .color-preview {
+    display: inline-block;
+    width: 20px; height: 20px;
+    border-radius: 3px;
+    vertical-align: middle;
+    margin-right: 4px;
+  }
+
+  /* ボタン */
+  .btn {
+    padding: 11px 24px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+    letter-spacing: 0.08em;
+    transition: all 0.2s;
+  }
+  .btn-primary {
+    background: var(--dark);
+    color: var(--gold);
+  }
+  .btn-primary:hover { background: #555; }
+  .btn-secondary {
+    background: #fff;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover { background: #f5f0ea; }
+  .btn-danger {
+    background: none;
+    color: #c04040;
+    border: 1px solid #e0a0a0;
+    padding: 6px 12px;
+    font-size: 13px;
+  }
+  .btn-add {
+    background: var(--mint);
+    color: #1a5040;
+    border: none;
+    padding: 7px 16px;
+    font-size: 13px;
+    border-radius: 4px;
+    cursor: pointer;
+    margin-top: 10px;
+  }
+
+  .action-bar {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-top: 16px;
+    align-items: center;
+  }
+  .action-bar .hint {
+    font-size: 12px;
+    color: #aaa;
+    margin-left: 4px;
+  }
+
+  /* ── お知らせエリア ── */
+  .notice-area {
+    margin-bottom: 16px;
+  }
+  .notice-month-title {
+    background: #fffbe6;
+    border: 1.5px solid #e8c84a;
+    color: #4a3800;
+    font-size: 16px;
+    font-weight: 500;
+    padding: 12px 18px;
+    margin-bottom: 12px;
+    border-radius: 3px;
+  }
+  .notice-board {
+    border: 2px solid #3a2878;
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 10px;
+  }
+  .notice-program-qr {
+    flex: 0 0 auto;
+    border-left: 1px solid #e0d0f0;
+    padding: 10px 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #fff;
+  }
+  .notice-program-qr canvas, .notice-program-qr img { display: block; }
+  .notice-board-title {
+    background: #3a2878;
+    color: #fff;
+    text-align: center;
+    font-size: 18px;
+    font-weight: 500;
+    padding: 12px;
+    letter-spacing: 0.12em;
+  }
+  .notice-catch {
+    background: #fdf8e8;
+    text-align: center;
+    font-size: 16px;
+    font-weight: 500;
+    color: #3a2878;
+    padding: 12px 16px;
+    border-bottom: 1px solid #e8d8a0;
+    font-style: italic;
+  }
+  .notice-programs {
+    background: #fff;
+  }
+  .notice-program-row {
+    display: flex;
+    align-items: stretch;
+    border-bottom: 1px solid #e8e0f0;
+  }
+  .notice-program-row:last-child { border-bottom: none; }
+  .notice-program-label {
+    background: #f5f0fa;
+    border-right: 1px solid #e0d0f0;
+    padding: 12px 14px;
+    min-width: 160px;
+    max-width: 200px;
+    font-size: 13px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+  }
+  .notice-program-label .prog-tag {
+    font-size: 11px;
+    color: #888;
+    margin-bottom: 3px;
+  }
+  .notice-program-label .prog-name {
+    font-weight: 600;
+    font-size: 15px;
+    color: #3a2878;
+  }
+  .notice-program-label .prog-name.pink { color: #c04060; }
+  .notice-program-desc {
+    flex: 1;
+    padding: 12px 16px;
+    font-size: 13px;
+    line-height: 1.8;
+    color: var(--text);
+  }
+  .notice-program-desc b { color: #c04060; }
+  .notice-closed {
+    text-align: center;
+    font-size: 14px;
+    color: #555;
+    padding: 9px 10px;
+    background: #f8f8f8;
+    border-top: 1px solid var(--border);
+  }
+
+  /* 入力フォーム：お知らせ */
+  .notice-input-grid {
+    display: grid;
+    gap: 12px;
+  }
+  .notice-input-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .notice-input-row label {
+    font-size: 13px;
+    color: #888;
+    min-width: 110px;
+    padding-top: 9px;
+  }
+  .notice-input-row input[type=text],
+  .notice-input-row textarea {
+    flex: 1;
+    min-width: 200px;
+    padding: 9px 12px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 14px;
+    color: var(--text);
+    outline: none;
+    background: #fff;
+  }
+  .notice-input-row textarea {
+    resize: vertical;
+    min-height: 60px;
+  }
+  .notice-input-row input:focus,
+  .notice-input-row textarea:focus {
+    border-color: var(--gold);
+  }
+  .program-input-block {
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px 16px;
+    background: #fdfaf5;
+    position: relative;
+    margin-bottom: 10px;
+  }
+  .program-input-block .prog-num {
+    font-size: 12px;
+    color: #aaa;
+    margin-bottom: 10px;
+  }
+  .prog-block-del {
+    position: absolute;
+    top: 12px; right: 12px;
+    background: none;
+    border: 1px solid #e0a0a0;
+    color: #c04040;
+    border-radius: 4px;
+    padding: 4px 10px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+
+  /* ── 休講の表示 ── */
+  td.closed-col {
+    background: repeating-linear-gradient(45deg, #f2eee8, #f2eee8 7px, #e9e3da 7px, #e9e3da 14px);
+  }
+  .closed-band {
+    background: #6b5b4a;
+    color: #fff;
+    border-radius: 5px;
+    padding: 9px 6px;
+    text-align: center;
+  }
+  .closed-band-title {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+  }
+  .closed-band-note {
+    font-size: 10px;
+    opacity: 0.85;
+    margin-top: 4px;
+    line-height: 1.45;
+  }
+  .class-cell.is-closed {
+    background: #e6e1d9 !important;
+    color: #948b80 !important;
+  }
+  .class-cell.is-closed .class-name,
+  .class-cell.is-closed .class-teacher,
+  .class-cell.is-closed .class-time { text-decoration: line-through; }
+  .closed-stamp {
+    display: block;
+    background: #8a4a4a;
+    color: #fff;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    border-radius: 3px;
+    padding: 1px 5px;
+    margin-bottom: 3px;
+    text-align: center;
+  }
+  .th-closed-badge {
+    display: inline-block;
+    margin-top: 3px;
+    font-size: 10px;
+    background: #6b5b4a;
+    color: #fff;
+    border-radius: 3px;
+    padding: 1px 6px;
+    letter-spacing: 0.06em;
+  }
+
+  /* ── 編集ブロックの開閉（既定は閉じた状態） ── */
+  .blk-head {
+    cursor: pointer;
+    user-select: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 90px 2px 0;   /* 右の「削除」ボタンに重ならないように */
+  }
+  .blk-head:hover { opacity: .75; }
+  .blk-arrow {
+    display: inline-block;
+    width: 1em;
+    font-size: 11px;
+  }
+  .blk-summary {
+    color: #555;
+    font-size: 13px;
+    font-weight: 500;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .blk-summary.empty { color: #bbb; font-weight: 400; }
+  .blk-body { margin-top: 10px; }
+  .blk-toolbar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+  .blk-toolbar button {
+    background: none;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 3px 10px;
+    font-size: 11px;
+    color: #777;
+    cursor: pointer;
+  }
+  .blk-toolbar button:hover { background: #f5f0e8; }
+
+  /* ── イベントピックアップカード ── */
+  .event-pickup-section {
+    margin-bottom: 20px;
+  }
+  .event-pickup-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .event-pickup-title span {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--dark);
+    letter-spacing: 0.1em;
+  }
+  .event-pickup-title::before,
+  .event-pickup-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+  .event-cards-wrap {
+    display: flex;
+    gap: 14px;
+    overflow-x: auto;
+    padding-bottom: 8px;
+    -webkit-overflow-scrolling: touch;
+  }
+  .event-cards-wrap::-webkit-scrollbar { height: 4px; }
+  .event-cards-wrap::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+  .event-card {
+    flex: 0 0 220px;
+    background: #fff;
+    border-radius: 10px;
+    border: 1.5px solid #e0c0c8;
+    overflow: hidden;
+    box-shadow: 0 2px 10px rgba(180,80,100,0.08);
+    display: flex;
+    flex-direction: column;
+  }
+  .event-card-header {
+    background: #3a2878;
+    color: #fff;
+    padding: 10px 14px 8px;
+    text-align: center;
+  }
+  .event-card-date {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    color: #f5d0dc;
+  }
+  .event-card-studio {
+    font-size: 11px;
+    opacity: 0.75;
+    margin-top: 1px;
+  }
+  .event-card-photo {
+    width: 100%;
+    aspect-ratio: 4/3;
+    object-fit: cover;
+    object-position: top;
+    display: block;
+    background: #f0e8f0;
+  }
+  .event-card-photo-placeholder {
+    width: 100%;
+    aspect-ratio: 4/3;
+    background: linear-gradient(135deg, #f0e8f0, #e8d8e8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 32px;
+    color: #ccc;
+  }
+  .event-card-body {
+    padding: 12px 14px;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .event-card-teacher {
+    font-size: 12px;
+    color: #c04060;
+    font-weight: 500;
+  }
+  .event-card-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--dark);
+    line-height: 1.4;
+  }
+  .event-card-desc {
+    font-size: 11px;
+    color: #666;
+    line-height: 1.7;
+    margin-top: 4px;
+    flex: 1;
+    display: -webkit-box;
+    -webkit-line-clamp: 5;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .event-card-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+  }
+
+  /* イベント詳細入力 */
+  .event-detail-block {
+    border: 1.5px solid #e0c0c8;
+    border-radius: 8px;
+    padding: 16px;
+    background: #fff8fa;
+    position: relative;
+    margin-bottom: 12px;
+  }
+  .event-detail-block .ed-num {
+    font-size: 12px;
+    color: #c04060;
+    font-weight: 500;
+    margin-bottom: 10px;
+  }
+  .ed-del {
+    position: absolute;
+    top: 12px; right: 12px;
+    background: none;
+    border: 1px solid #e0a0a0;
+    color: #c04040;
+    border-radius: 4px;
+    padding: 4px 10px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .ed-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .ed-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ed-field.full { grid-column: 1 / -1; }
+  .ed-field label {
+    font-size: 11px;
+    color: #888;
+  }
+  .ed-field input[type=text],
+  .ed-field input[type=date],
+  .ed-field input[type=time],
+  .ed-field textarea {
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    color: var(--text);
+    outline: none;
+    background: #fff;
+  }
+  .ed-field textarea { resize: vertical; min-height: 70px; line-height: 1.7; }
+  .ed-field input:focus, .ed-field textarea:focus { border-color: #c04060; }
+  .ed-photo-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .ed-photo-preview {
+    width: 70px; height: 70px;
+    object-fit: cover;
+    object-position: top;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    display: none;
+  }
+  .ed-photo-preview.show { display: block; }
+  .ed-photo-placeholder {
+    width: 70px; height: 70px;
+    border-radius: 6px;
+    border: 1px dashed #ccc;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    color: #ddd;
+    background: #fafafa;
+    flex-shrink: 0;
+  }
+
+  /* ── 表示モード切替・週ナビ ── */
+  .view-controls {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .view-mode-btns {
+    display: flex;
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  .view-mode-btns button {
+    padding: 8px 18px;
+    border: none;
+    background: #fff;
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+    color: #888;
+    transition: all 0.2s;
+    border-right: 1px solid var(--border);
+  }
+  .view-mode-btns button:last-child { border-right: none; }
+  .view-mode-btns button.active {
+    background: var(--dark);
+    color: #fff;
+  }
+  .week-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .week-nav button {
+    padding: 8px 14px;
+    border: 1.5px solid var(--border);
+    background: #fff;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 18px;
+    color: var(--dark);
+    line-height: 1;
+    transition: background 0.15s;
+  }
+  .week-nav button:hover { background: #f5f0ea; }
+  .week-nav .today-btn {
+    font-size: 12px;
+    padding: 8px 14px;
+    border-radius: 6px;
+    font-family: 'Noto Sans JP', sans-serif;
+  }
+  .week-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--dark);
+    white-space: nowrap;
+  }
+
+  /* 月カレンダー */
+  .month-calendar-wrap { overflow-x: auto; }
+  table.month-cal {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 560px;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+    table-layout: fixed;
+  }
+  table.month-cal th {
+    background: var(--dark);
+    color: #fff;
+    text-align: center;
+    padding: 10px 4px;
+    font-size: 13px;
+    font-weight: 400;
+    border: 1px solid #555;
+  }
+  table.month-cal th.sun { background: #b04050; }
+  table.month-cal th.sat { background: #3060a0; }
+  table.month-cal td {
+    border: 1px solid var(--border);
+    vertical-align: top;
+    padding: 4px;
+    height: 90px;
+    width: calc(100% / 7);
+  }
+  table.month-cal td.other-month { background: #f8f5f0; }
+  table.month-cal td.sun-col { background: #fff5f5; }
+  table.month-cal td.sat-col { background: #f5f8ff; }
+  table.month-cal td.today-col { outline: 2px solid var(--gold); outline-offset: -2px; }
+  .month-date-num {
+    font-size: 12px;
+    font-weight: 500;
+    color: #888;
+    margin-bottom: 3px;
+    text-align: right;
+  }
+  .month-date-num.sun { color: #b04050; }
+  .month-date-num.sat { color: #3060a0; }
+  .month-class-pill {
+    font-size: 10px;
+    border-radius: 3px;
+    padding: 2px 5px;
+    margin-bottom: 2px;
+    cursor: pointer;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    line-height: 1.4;
+  }
+  .month-class-pill.is-event {
+    outline: 1.5px solid #c04060;
+    outline-offset: -1px;
+  }
+  .month-more {
+    font-size: 10px;
+    color: #aaa;
+    margin-top: 1px;
+  }
+
+  @media (max-width: 600px) {
+    .view-controls { gap: 8px; }
+    .week-nav button { padding: 7px 10px; font-size: 16px; }
+    .week-label { font-size: 12px; }
+    .view-mode-btns button { padding: 7px 12px; font-size: 12px; }
+  }
+  @media (max-width: 600px) {
+    .view { padding: 12px; }
+    .mode-bar button { padding: 10px 16px; font-size: 13px; }
+    .studio-tabs button { padding: 8px 14px; font-size: 13px; }
+    .schedule-header h2 { font-size: 20px; }
+    /* カレンダーは横スクロールで対応 */
+    table.schedule { min-width: 600px; }
+    table.schedule th { font-size: 13px; padding: 8px 2px; }
+    table.schedule td.time-cell { font-size: 12px; }
+    .class-cell .class-name { font-size: 12px; }
+    .class-cell .class-teacher { font-size: 11px; }
+    .class-cell .class-time { font-size: 11px; padding: 1px 5px; }
+    .childcare-badge { font-size: 10px; }
+    /* お知らせ：縦積みに */
+    .notice-program-row { flex-direction: column; }
+    .notice-program-label { max-width: 100%; border-right: none; border-bottom: 1px solid #e0d0f0; }
+    .notice-program-qr { border-left: none; border-top: 1px solid #e0d0f0; }
+    .notice-catch { font-size: 14px; }
+    .notice-board-title { font-size: 16px; }
+    .notice-month-title { font-size: 14px; }
+    /* 入力フォーム */
+    .notice-input-row { flex-direction: column; gap: 4px; }
+    .notice-input-row label { min-width: unset; padding-top: 0; }
+    .action-bar { flex-direction: column; align-items: stretch; }
+    .action-bar .btn { text-align: center; }
+    .form-section { padding: 14px; }
+  }
+
+  /* 管理メニュー（データ入力タブ内のサブタブ） */
+  .data-subnav {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 18px;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 12px;
+  }
+  .data-subnav button {
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 13px;
+    padding: 9px 18px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: #fff;
+    color: #8a7a68;
+    cursor: pointer;
+    transition: all .15s;
+  }
+  .data-subnav button:hover { border-color: var(--gold); }
+  .data-subnav button.active {
+    background: var(--dark);
+    border-color: var(--dark);
+    color: #fff;
+    font-weight: 500;
+  }
+  @media (max-width: 767px) {
+    .data-subnav button { flex: 1 1 auto; padding: 9px 10px; font-size: 12px; }
+  }
+
+  /* 印刷 */
+  .print-only { display: none; }
+  /* 印刷の直前だけ付けるクラス。
+     印刷用の見た目で一度組み直して寸法を測り、A4 1枚に収まる倍率を計算するために使う。
+     （@media print のルールは印刷中しか効かないので、測るには同じ指定がもう一組いる） */
+  body.printing .mode-bar,
+  body.printing .view:not(.active),
+  body.printing #view-data,
+  body.printing .studio-tabs,
+  body.printing .action-bar,
+  body.printing .view-mode-btns,
+  body.printing .week-nav,
+  body.printing #color-filter-bar,
+  body.printing .data-subnav,
+  body.printing header .sub,
+  body.printing #edit-tab-btn,
+  body.printing #gsi-sync-note { display: none !important; }
+  body.printing header { padding: 8px 10px; }
+  body.printing .view { padding: 0; }
+  body.printing .print-only {
+    display: block; margin: 4px 0 10px; font-size: 15px; font-weight: 700;
+    color: #3A2E28; letter-spacing: .05em;
+  }
+  body.printing table.schedule { box-shadow: none; width: 100%; font-size: 12px; }
+  body.printing table.schedule th,
+  body.printing table.schedule td { padding: 4px; }
+  /* 画面では所要時間ぶんの高さを取っているが、紙では中身の高さで十分 */
+  body.printing .class-cell { min-height: 0 !important; }
+  /* クラスが1つも入っていない行は紙の無駄なので低くする（文字は縮めない） */
+  body.printing table.schedule tbody tr:not(:has(.class-cell)) td { height: 12px !important; padding: 0 3px !important; }
+  body.printing table.schedule tr.empty-slot td { height: 10px !important; padding: 0 2px !important; }
+
+  @media print {
+    @page { size: A4 landscape; margin: 10mm; }
+    html, body { background: #fff !important; }
+    * {
+      print-color-adjust: exact !important;
+      -webkit-print-color-adjust: exact !important;
+      color-adjust: exact !important;
+    }
+    .mode-bar, .view:not(.active), #view-data { display: none !important; }
+    .studio-tabs, .action-bar, .view-mode-btns, .week-nav, #color-filter-bar, .data-subnav { display: none !important; }
+    td.addable-cell:hover::after { content: none !important; }
+    #gsi-overlay, #gsi-sync-note, #class-edit-overlay, #day-detail-overlay, #class-detail-overlay, #edit-tab-btn { display: none !important; }
+    header { padding: 8px 10px; }
+    header .sub { display: none; }
+    .view { padding: 0; }
+    .print-only {
+      display: block; margin: 4px 0 10px; font-size: 15px; font-weight: 700;
+      color: #3A2E28; letter-spacing: .05em;
+    }
+    table.schedule { box-shadow: none; width: 100%; font-size: 12px; }
+    table.schedule th, table.schedule td { padding: 4px; }
+    /* 2ページ目以降にも曜日の見出しを出す */
+    table.schedule thead { display: table-header-group; }
+    table.schedule tfoot { display: table-footer-group; }
+    .class-cell { min-height: 0 !important; }
+    table.schedule tbody tr:not(:has(.class-cell)) td { height: 12px !important; padding: 0 3px !important; }
+    table.schedule tr.empty-slot td { height: 10px !important; padding: 0 2px !important; }
+    tr, .class-cell { break-inside: avoid; }
+    .class-cell { border: 1px solid rgba(0,0,0,.08); }
+    .month-calendar-wrap { box-shadow: none; }
+    .event-pickup-section, #notice-area, .notice-program-row { break-inside: avoid; }
+  }
+  /* ── Google連携 ログイン画面 ── */
+  #gsi-overlay {
+    display: none;
+    position: fixed; inset: 0; background: var(--cream);
+    flex-direction: column; align-items: center; justify-content: center;
+    z-index: 9999; text-align: center; padding: 20px;
+  }
+  #gsi-overlay .logo { font-family:'Cormorant Garamond', serif; font-size: 40px; font-weight:300; letter-spacing:.25em; color: var(--gold); margin-bottom: 6px; }
+  #gsi-overlay .sub { font-size: 12px; letter-spacing: .2em; color:#999; margin-bottom: 30px; }
+  #gsi-signin-btn {
+    padding: 13px 30px; background: var(--dark); color:#fff; border:none; border-radius: 4px;
+    font-family:'Noto Sans JP',sans-serif; font-size: 14px; letter-spacing:.1em; cursor:pointer;
+  }
+  #gsi-signin-btn:hover { opacity:.88; }
+  #gsi-status { margin-top: 16px; font-size: 12px; color:#a05050; min-height: 18px; }
+  #gsi-sync-note {
+    position: fixed; top: 8px; right: 12px; font-size: 11px; color:#999; z-index: 500;
+    background:#fff; padding: 4px 10px; border-radius: 10px; box-shadow:0 1px 4px rgba(0,0,0,.08);
+  }
+</style>
+</head>
+<body>
+
+<div id="gsi-overlay">
+  <div class="logo">GRÂCE</div>
+  <div class="sub">管理者ログイン</div>
+  <button id="gsi-signin-btn" onclick="gsiSignIn()">🔐 Googleでログインして編集する</button>
+  <div id="gsi-status"></div>
+  <div style="margin-top:18px;"><button onclick="closeGsiOverlay()" style="background:none;border:none;color:#999;font-size:12px;text-decoration:underline;cursor:pointer;">閉じる（スケジュール表示に戻る）</button></div>
+</div>
+<div id="gsi-sync-note" style="display:none;">🔄 スプレッドシートと同期中…</div>
+
+<!-- ===== クラス詳細モーダル（一般の方も見られる） ===== -->
+<div id="class-detail-overlay" onclick="if(event.target===this)closeClassDetail()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9997;align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#fff;border-radius:10px;max-width:440px;width:100%;max-height:86vh;overflow-y:auto;">
+    <div id="cd-color-bar" style="height:7px;background:#d5c8e8;border-radius:10px 10px 0 0;"></div>
+    <div style="padding:20px 22px 22px;">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;">
+        <div id="cd-badges" style="display:flex;flex-wrap:wrap;gap:4px;"></div>
+        <button onclick="closeClassDetail()" style="background:none;border:none;font-size:22px;line-height:1;color:#999;cursor:pointer;">×</button>
+      </div>
+      <h3 id="cd-name" style="margin:6px 0 4px;font-family:'Noto Sans JP',sans-serif;color:#3A2E28;font-size:19px;"></h3>
+      <div id="cd-teacher" style="font-size:13px;color:#8a7a68;margin-bottom:12px;"></div>
+
+      <div id="cd-meta" style="background:#fbf9f6;border-radius:6px;padding:12px 14px;font-size:13px;color:#3A2E28;line-height:1.9;"></div>
+
+      <div id="cd-desc" style="margin-top:14px;font-size:13px;line-height:1.8;color:#4a4038;white-space:pre-wrap;"></div>
+      <div id="cd-note" style="margin-top:10px;font-size:12px;color:#8a7a68;"></div>
+
+      <div id="cd-admin" style="margin-top:18px;text-align:right;display:none;">
+        <button onclick="cdEdit()" style="background:#3A2E28;color:#fff;border:none;padding:9px 18px;border-radius:5px;cursor:pointer;font-family:'Noto Sans JP',sans-serif;">✏️ このクラスを編集</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== 日別スケジュール詳細モーダル ===== -->
+<div id="day-detail-overlay" onclick="if(event.target===this)closeDayDetail()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9997;align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#fff;border-radius:10px;max-width:460px;width:100%;max-height:86vh;overflow-y:auto;padding:22px;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+      <h3 id="dd-title" style="margin:0;font-family:'Noto Sans JP',sans-serif;color:#3A2E28;font-size:17px;"></h3>
+      <button onclick="closeDayDetail()" style="background:none;border:none;font-size:22px;line-height:1;color:#999;cursor:pointer;">×</button>
+    </div>
+    <div id="dd-studio" style="font-size:12px;color:#999;margin-bottom:10px;"></div>
+    <div id="dd-list"></div>
+  </div>
+</div>
+
+<!-- ===== クラス編集モーダル（スケジュール表示から直接編集） ===== -->
+<!-- ===== 繰り返しクラスの変更範囲を選ぶダイアログ ===== -->
+<div id="scope-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:9999;align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#fff;border-radius:10px;max-width:360px;width:100%;padding:24px;">
+    <h3 id="scope-title" style="margin:0 0 6px;font-family:'Noto Sans JP',sans-serif;color:#3A2E28;font-size:17px;">繰り返しクラスの変更</h3>
+    <div id="scope-sub" style="font-size:12px;color:#999;margin-bottom:16px;"></div>
+    <label style="display:block;padding:10px 4px;cursor:pointer;font-size:14px;">
+      <input type="radio" name="scope-choice" value="this" checked> <span id="scope-this-label">この日だけ</span>
+    </label>
+    <label style="display:block;padding:10px 4px;cursor:pointer;font-size:14px;">
+      <input type="radio" name="scope-choice" value="all"> <span id="scope-all-label">すべての予定</span>
+    </label>
+    <div style="text-align:right;margin-top:18px;">
+      <button onclick="scopeCancel()" style="background:#eee;border:none;padding:9px 16px;border-radius:5px;cursor:pointer;margin-right:8px;">キャンセル</button>
+      <button onclick="scopeOk()" style="background:#3A2E28;color:#fff;border:none;padding:9px 20px;border-radius:5px;cursor:pointer;">OK</button>
+    </div>
+  </div>
+</div>
+
+<div id="class-edit-overlay" onclick="if(event.target===this)closeClassEditModal(true)" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9998;align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#fff;border-radius:10px;max-width:480px;width:100%;max-height:88vh;overflow-y:auto;padding:24px;">
+    <h3 id="cem-title" style="margin:0 0 16px;font-family:'Noto Sans JP',sans-serif;color:#3A2E28;">クラスを編集</h3>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div><label style="font-size:12px;color:#888;">拠点</label><select id="cem-studio" style="width:100%;padding:7px;"></select></div>
+      <div><label style="font-size:12px;color:#888;">種別</label><select id="cem-type" style="width:100%;padding:7px;"><option value="normal">通常</option><option value="event">★ イベント</option></select></div>
+      <div><label style="font-size:12px;color:#888;">繰り返し</label><select id="cem-repeat" style="width:100%;padding:7px;" onchange="cemToggleRepeatFields()"><option value="weekly">毎週</option><option value="biweekly">隔週</option><option value="nth">第N曜日</option><option value="once">単発（日付指定）</option></select></div>
+      <div><label style="font-size:12px;color:#888;">曜日</label><select id="cem-day" style="width:100%;padding:7px;"></select></div>
+      <div id="cem-nth-row" style="grid-column:1/3;"><label style="font-size:12px;color:#888;">第何週（第N曜日を選んだ時／複数はカンマ区切り 例:1,3）</label><input type="text" id="cem-nth" placeholder="例：3" style="width:100%;padding:6px;"></div>
+      <div id="cem-date-row"><label style="font-size:12px;color:#888;">日付（単発時）</label><input type="date" id="cem-date" style="width:100%;padding:6px;" oninput="cemEchoDate()" onchange="cemEchoDate()"><div id="cem-date-echo" style="font-size:12px;margin-top:4px;min-height:1.2em;"></div></div>
+      <div></div>
+      <div id="cem-startdate-row"><label style="font-size:12px;color:#888;">開始日（隔週の基準日にもなります）</label><input type="date" id="cem-startdate" style="width:100%;padding:6px;"></div>
+      <div id="cem-enddate-row"><label style="font-size:12px;color:#888;">終了日（毎週,任意）</label><input type="date" id="cem-enddate" style="width:100%;padding:6px;"></div>
+      <div><label style="font-size:12px;color:#888;">開始</label><div style="display:flex;align-items:center;gap:4px;"><select id="cem-start-h" style="flex:1;padding:7px;"></select>:<select id="cem-start-m" style="flex:1;padding:7px;"></select></div></div>
+      <div><label style="font-size:12px;color:#888;">終了</label><div style="display:flex;align-items:center;gap:4px;"><select id="cem-end-h" style="flex:1;padding:7px;"></select>:<select id="cem-end-m" style="flex:1;padding:7px;"></select></div></div>
+      <div style="grid-column:1/3;"><label style="font-size:12px;color:#888;">クラス名</label><input type="text" id="cem-name" style="width:100%;padding:6px;"></div>
+      <div><label style="font-size:12px;color:#888;">講師名</label><input type="text" id="cem-teacher" style="width:100%;padding:6px;"></div>
+      <div><label style="font-size:12px;color:#888;">色</label><select id="cem-color" style="width:100%;padding:7px;"></select></div>
+      <div style="grid-column:1/3;"><label style="font-size:12px;color:#888;">備考</label><input type="text" id="cem-note" style="width:100%;padding:6px;"></div>
+      <div style="grid-column:1/3;"><label style="font-size:12px;color:#888;">タグ</label>
+        <div style="display:flex;gap:14px;padding:6px 2px;">
+          <span id="cem-tag-boxes"></span>
+        </div>
+      </div>
+      <div><label style="font-size:12px;color:#888;">託児</label><select id="cem-childcare" style="width:100%;padding:7px;"><option value="">-</option><option value="ok">あり</option><option value="no">なし</option></select></div>
+      <div><label style="font-size:12px;color:#888;">配信</label><select id="cem-online" style="width:100%;padding:7px;"><option value="">-</option><option value="yes">あり</option></select></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;margin-top:20px;">
+      <button id="cem-delete-btn" onclick="cemDelete()" style="background:#c0392b;color:#fff;border:none;padding:9px 16px;border-radius:5px;cursor:pointer;">🗑 削除</button>
+      <div>
+        <button onclick="closeClassEditModal(true)" style="background:#eee;border:none;padding:9px 16px;border-radius:5px;cursor:pointer;margin-right:8px;">キャンセル</button>
+        <button onclick="cemSave()" style="background:#3A2E28;color:#fff;border:none;padding:9px 16px;border-radius:5px;cursor:pointer;">💾 保存</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+<header>
+  <div class="logo">GRÂCE</div>
+  <div class="sub">yoga · ballet · studio</div>
+</header>
+
+<!-- ===== 休講日の設定 ===== -->
+<div id="closed-day-overlay" onclick="if(event.target===this)closeClosedDayModal()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9998;align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#fff;border-radius:10px;max-width:470px;width:100%;padding:22px;max-height:88vh;overflow:auto;">
+    <h3 style="margin:0 0 4px;font-size:17px;color:#3A2E28;">🚫 休講の設定</h3>
+    <div id="cl-date-label" style="font-size:13px;color:#8a7a68;margin-bottom:6px;"></div>
+    <div style="font-size:11px;color:#aaa;margin-bottom:14px;">クラスの設定は変わりません。解除すれば元通りになります。</div>
+
+    <div id="cl-existing"></div>
+
+    <div style="border-top:1px solid var(--border);padding-top:14px;margin-top:14px;">
+      <div style="font-size:12px;color:#888;margin-bottom:10px;">新しく休講にする</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+        <div>
+          <label style="font-size:12px;color:#888;">対象</label>
+          <select id="cl-studio" style="width:100%;padding:7px;"></select>
+        </div>
+        <div>
+          <label style="font-size:12px;color:#888;">範囲</label>
+          <select id="cl-range-mode" style="width:100%;padding:7px;" onchange="clToggleRange()">
+            <option value="all">終日</option>
+            <option value="time">時間を指定</option>
+          </select>
+        </div>
+      </div>
+      <div id="cl-time-row" style="display:none;margin-top:12px;">
+        <label style="font-size:12px;color:#888;">休講にする時間帯</label>
+        <div style="display:flex;align-items:center;gap:6px;">
+          <select id="cl-from-h" style="flex:1;padding:7px;"></select>:<select id="cl-from-m" style="flex:1;padding:7px;"></select>
+          <span style="color:#888;">〜</span>
+          <select id="cl-to-h" style="flex:1;padding:7px;"></select>:<select id="cl-to-m" style="flex:1;padding:7px;"></select>
+        </div>
+        <div style="font-size:11px;color:#aaa;margin-top:4px;">例：17:00〜23:00 と指定すると「17:00以降休講」になります。</div>
+      </div>
+      <div style="margin-top:12px;">
+        <label style="font-size:12px;color:#888;">メモ（任意・画面に表示されます）</label>
+        <input type="text" id="cl-note" placeholder="例：祝日のため" style="width:100%;padding:7px;">
+      </div>
+    </div>
+
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:18px;">
+      <button class="btn btn-secondary" onclick="closeClosedDayModal()">キャンセル</button>
+      <button class="btn btn-primary" onclick="clSave()">💾 この日を休講にする</button>
+    </div>
+  </div>
+</div>
+
+<div class="mode-bar">
+  <button class="active" onclick="switchMode('view-schedule')">📅 スケジュール表示</button>
+  <button id="edit-tab-btn" onclick="switchMode('view-data')" style="display:none;">✏️ データ入力</button>
+</div>
+
+<!-- ===== スケジュール表示 ===== -->
+<div id="view-schedule" class="view active">
+  <div class="schedule-header">
+    <h2>CLASS SCHEDULE</h2>
+    <div class="month-label" id="display-month">2025年6月</div>
+  </div>
+
+  <!-- お知らせエリア -->
+  <div class="notice-area" id="notice-area"></div>
+
+  <!-- イベントピックアップ -->
+  <div class="event-pickup-section" id="event-pickup-section" style="display:none">
+    <div class="event-pickup-title"><span>★ 今後のイベントレッスン</span></div>
+    <div class="event-cards-wrap" id="event-cards-wrap"></div>
+  </div>
+
+  <div class="studio-tabs">
+    <button class="active" data-studio="yakuin" onclick="switchStudio('yakuin')">薬院スタジオ</button>
+    <button data-studio="hirao" onclick="switchStudio('hirao')">平尾スタジオ</button>
+    <button data-studio="hirao2" onclick="switchStudio('hirao2')">平尾（アクシオム）</button>
+    <button data-studio="takamiya" onclick="switchStudio('takamiya')">高宮スタジオ</button>
+    <button data-studio="online" onclick="switchStudio('online')">📷 オンライン配信</button>
+  </div>
+
+  <!-- 表示切替・週ナビ -->
+  <div class="view-controls">
+    <div class="view-mode-btns">
+      <button id="btn-week" class="active" onclick="setCalView('week')">週表示</button>
+      <button id="btn-month" onclick="setCalView('month')">月表示</button>
+    </div>
+    <div class="week-nav" id="week-nav">
+      <button onclick="moveWeek(-1)">&#8249;</button>
+      <button class="today-btn" onclick="goToday()">今週</button>
+      <span class="week-label" id="week-label"></span>
+      <button onclick="moveWeek(1)">&#8250;</button>
+    </div>
+    <div class="week-nav" id="month-nav" style="display:none">
+      <button onclick="moveMonth(-1)">&#8249;</button>
+      <button class="today-btn" onclick="goThisMonth()">今月</button>
+      <span class="week-label" id="month-nav-label"></span>
+      <button onclick="moveMonth(1)">&#8250;</button>
+    </div>
+  </div>
+
+  <!-- 運動量などで絞り込み -->
+  <div id="color-filter-bar" style="margin:0 0 12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+    <span style="font-size:12px;color:#888;">絞り込み：</span>
+  </div>
+
+  <div id="print-heading" class="print-only"></div>
+
+  <!-- 週カレンダー -->
+  <div id="cal-week">
+    <div class="calendar-wrap">
+      <table class="schedule" id="schedule-table">
+        <thead>
+          <tr>
+            <th class="time-col">時間</th>
+            <th id="th-mon">月</th>
+            <th id="th-tue">火</th>
+            <th id="th-wed">水</th>
+            <th id="th-thu">木</th>
+            <th id="th-fri">金</th>
+            <th class="sat" id="th-sat">土</th>
+            <th class="sun" id="th-sun">日</th>
+          </tr>
+        </thead>
+        <tbody id="schedule-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- 月カレンダー -->
+  <div id="cal-month" style="display:none">
+    <div class="month-calendar-wrap">
+      <table class="month-cal">
+        <thead>
+          <tr>
+            <th>月</th><th>火</th><th>水</th><th>木</th><th>金</th>
+            <th class="sat">土</th><th class="sun">日</th>
+          </tr>
+        </thead>
+        <tbody id="month-body"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="legend" id="legend"></div>
+
+  <div class="action-bar" style="margin-top:16px;">
+    <button class="btn btn-secondary" onclick="printOnePage()">🖨 印刷 / PDF保存</button>
+  </div>
+</div>
+
+<!-- ===== データ入力 ===== -->
+<div id="view-data" class="view">
+
+  <!-- 管理メニュー -->
+  <div class="data-subnav">
+    <button id="dsub-class"  class="active" onclick="switchDataSection('class')">🗓 クラス登録</button>
+    <button id="dsub-month"  onclick="switchDataSection('month')">📢 月ごとの情報</button>
+    <button id="dsub-master" onclick="switchDataSection('master')">📝 クラス説明</button>
+  </div>
+
+  <!-- ① クラス登録 -->
+  <div id="dsec-class" class="data-section">
+  <div class="form-section">
+    <h3>✏️ クラスデータ入力</h3>
+    <div class="input-table-wrap">
+      <table class="input-table">
+        <thead>
+          <tr>
+            <th>拠点</th>
+            <th>種別</th>
+            <th>繰り返し</th>
+            <th>第何週</th>
+            <th>曜日</th>
+            <th>日付(単発時)</th>
+            <th>開始日(毎週,任意)</th>
+            <th>終了日(毎週,任意)</th>
+            <th>開始</th>
+            <th>終了</th>
+            <th>クラス名</th>
+            <th>講師名</th>
+            <th>備考</th>
+            <th>託児</th>
+            <th>配信</th>
+            <th>色</th>
+            <th>タグ</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="data-table-body"></tbody>
+      </table>
+    </div>
+    <button class="btn-add" onclick="addRow()">＋ 行を追加</button>
+
+    <div class="action-bar">
+      <button class="btn btn-primary" onclick="saveAndShow()">💾 保存してスケジュールを更新</button>
+      <button class="btn btn-secondary" onclick="exportCSV()">📤 CSV書き出し</button>
+      <button class="btn btn-secondary" onclick="importCSVClick()">📥 CSV読み込み</button>
+      <input type="file" id="csv-file" accept=".csv" style="display:none" onchange="importCSV(event)">
+      <span class="hint">※ データはブラウザに自動保存されます</span>
+    </div>
+  </div>
+  </div>
+
+  <!-- ② 月ごとの情報（対象月・お知らせ・イベント） -->
+  <div id="dsec-month" class="data-section" style="display:none;">
+  <div class="form-section">
+    <h3>📅 対象月の設定</h3>
+    <div class="month-selector">
+      <label>対象月：</label>
+      <input type="month" id="target-month" value="2025-06" onchange="updateMonth()">
+      <span style="margin-left:14px;font-size:11px;color:#bbb;">ver. 2026-11-27a</span>
+    </div>
+  </div>
+
+  <!-- お知らせ入力 -->
+  <div class="form-section">
+    <h3>📢 月のお知らせ入力</h3>
+    <div id="notice-editing-month-banner" style="background:#3A2E28;color:#fff;padding:10px 16px;border-radius:6px;margin-bottom:14px;font-size:14px;">
+      現在編集中の月： <strong id="notice-editing-month-label">-</strong>　<span style="opacity:.7;font-size:12px;">（変更するには上部の「📅 対象月の設定」を切り替えてください）</span>
+    </div>
+    <div class="notice-input-grid">
+      <div class="notice-input-row">
+        <label>キャッチコピー</label>
+        <input type="text" id="ni-catch" oninput="noticeData.catch=this.value" placeholder="例：＼6月スタート！心と体を丁寧に調律する、2つの新プログラムがスタート／">
+      </div>
+      <div class="notice-input-row">
+        <label>店休日情報</label>
+        <input type="text" id="ni-closed" oninput="noticeData.closed=this.value" placeholder="例：高宮 6/4（木）　平尾 6/9（火）　薬院 6/15（月）17:00以降開講">
+      </div>
+    </div>
+    <div style="margin-top:14px;">
+      <div style="font-size:11px;color:#888;margin-bottom:8px;">新プログラム紹介（複数追加可）</div>
+      <div id="program-blocks"></div>
+      <button class="btn-add" onclick="addProgramBlock()" style="margin-top:8px;">＋ プログラムを追加</button>
+    </div>
+    <div class="action-bar" style="margin-top:14px;">
+      <button class="btn btn-primary" onclick="saveNoticeAndShow()">💾 お知らせを保存・反映</button>
+    </div>
+  </div>
+
+  <!-- イベント詳細入力 -->
+  <div class="form-section">
+    <h3>★ イベントレッスン詳細入力</h3>
+    <div style="font-size:12px;color:#888;margin-bottom:12px;">「種別：イベント」にしたクラスの詳細情報（写真・説明文など）をここで入力すると、スケジュール上部にカード表示されます。</div>
+    <div id="event-detail-blocks"></div>
+    <button class="btn-add" onclick="addEventDetailBlock()" style="margin-top:4px;">＋ イベント詳細を追加</button>
+    <div class="action-bar" style="margin-top:14px;">
+      <button class="btn btn-primary" onclick="saveEventDetailsAndShow()">💾 イベント詳細を保存・反映</button>
+    </div>
+  </div>
+
+  <!-- 休講日 -->
+  <div class="form-section">
+    <h3>🚫 休講日の設定</h3>
+    <div style="font-size:12px;color:#888;margin-bottom:12px;">
+      お休みにする日を登録します。<strong>クラスの設定には一切影響しません。</strong>解除すれば元どおり表示されます。<br>
+      スケジュール画面で日付の見出し（「月 11/2」など）をクリックしても登録できます。
+    </div>
+    <div id="closed-day-list"></div>
+    <button class="btn-add" onclick="openClosedDayModal(getCurrentTargetMonth() + '-01')" style="margin-top:8px;">＋ 休講日を追加</button>
+  </div>
+
+  </div>
+
+  <!-- ③ クラス説明（マスタ） -->
+  <div id="dsec-master" class="data-section" style="display:none;">
+  <!-- クラス説明入力 -->
+  <div class="form-section">
+    <h3>📝 クラス説明（クラス名ごと）</h3>
+    <div style="font-size:12px;color:#888;margin-bottom:12px;">
+      スケジュール上のクラスをクリックすると表示される説明文です。<strong>同じクラス名なら、曜日・拠点が違っても同じ説明が使われます。</strong>
+    </div>
+    <div id="class-desc-blocks"></div>
+    <div class="action-bar" style="margin-top:14px;">
+      <button class="btn btn-primary" onclick="saveDescriptionsAndShow()">💾 クラス説明を保存</button>
+    </div>
+  </div>
+
+  </div>
+
+</div>
+
+<script>
+// ======= データ管理 =======
+const STUDIOS = {
+  yakuin:  '薬院スタジオ',
+  hirao:   '平尾スタジオ',
+  hirao2:  '平尾（アクシオム）',
+  takamiya:'高宮スタジオ',
+};
+const DAYS = ['日','月','火','水','木','金','土'];
+const TAGS = {
+  new:     { label:'NEW',          cls:'tag-new' },
+  osusume: { label:'おすすめ！',     cls:'tag-osusume' },
+  ninki:   { label:'人気！',        cls:'tag-ninki' },
+  aroma:   { label:'🌸choice aroma🌸', cls:'tag-aroma' },
+};
+function tagsToHTML(tagStr) {
+  if (!tagStr) return '';
+  return String(tagStr).split(',').map(t => t.trim()).filter(Boolean)
+    .map(t => TAGS[t] ? `<span class="tag-badge ${TAGS[t].cls}">${TAGS[t].label}</span>` : '')
+    .join('');
+}
+const COLORS = {
+  green:    { label:'運動量すくない', bg:'#b8e0b0', fg:'#1a4018' },
+  lavender: { label:'運動量標準',    bg:'#d5c8e8', fg:'#3a2860' },
+  coral:    { label:'運動量多い',    bg:'#f0a898', fg:'#6a1808' },
+  yellow:   { label:'イベント',      bg:'#f5e6a0', fg:'#5a4010' },
+  peach:    { label:'追加料金あり',   bg:'#faf0c8', fg:'#6a5010' },
+};
+// 凡例・絞り込みに出す色（この順で表示）
+const MEANING_COLORS = ['green','lavender','coral','yellow','peach'];
+
+// 旧配色（ピンク・ミント等）を、意味のある色へ自動的に振り替える
+const LEGACY_COLOR_MAP = {
+  mint: 'green', green: 'green',
+  pink: 'lavender', lavender: 'lavender', gray: 'lavender',
+  sky: 'coral', coral: 'coral',
+  yellow: 'yellow',
+  peach: 'peach',
+};
+function normalizeColor(key) {
+  if (COLORS[key]) return key;
+  return LEGACY_COLOR_MAP[key] || 'lavender';
+}
+
+// ======= Googleスプレッドシート連携 設定 =======
+const GSI_CONFIG = {
+  CLIENT_ID: '484453923137-7l9g9hs2labv2dlc0ic9ridlndppd08h.apps.googleusercontent.com',
+  SPREADSHEET_ID: '1ZWkloMrpZFznB5MBdZbSvlINXhSTBGXeuDTD0fd26wU',
+  SCOPES: 'https://www.googleapis.com/auth/spreadsheets',
+};
+// 一般公開用：ログイン不要でスケジュールを読み込むApps ScriptのURL
+const PUBLIC_API_URL = 'https://script.google.com/macros/s/AKfycby41eEvARLblXWNFk22Ucs2lnpEm3UIhotBe4fCtkElnbV5vU-db45niZ52AV7MSU0/exec';
+const SHEETS = {
+  classes:  'クラス一覧',
+  notice:   'お知らせ設定',
+  programs: 'お知らせプログラム',
+  events:   'イベントピックアップ',
+  descriptions: 'クラス説明',
+  closed:   '休講日',
+};
+
+// クラス名ごとの説明文（同じクラス名なら共通で使い回す）
+let classDescriptions = {};
+
+// 表示用ラベル ⇔ 内部キー のマッピング
+const STUDIO_JA = { yakuin: '薬院', hirao: '平尾', hirao2: '平尾（アクシオム）', takamiya: '高宮' };
+const STUDIO_JA_REV = Object.fromEntries(Object.entries(STUDIO_JA).map(([k, v]) => [v, k]));
+// 旧表記のデータも読み込めるようにする
+STUDIO_JA_REV['平尾第二'] = 'hirao2';
+STUDIO_JA_REV['平尾第二スタジオ'] = 'hirao2';
+STUDIO_JA_REV['平尾(アクシオム)'] = 'hirao2';
+const DAY_JA_REV = { '日': 0, '月': 1, '火': 2, '水': 3, '木': 4, '金': 5, '土': 6 };
+function colorKeyToJa(k) { const n = normalizeColor(k); return (COLORS[n] && COLORS[n].label) || '運動量標準'; }
+function colorJaToKey(l) {
+  const found = Object.entries(COLORS).find(([, v]) => v.label === l);
+  if (found) return found[0];
+  // スプレッドシートに残っている旧ラベルにも対応
+  const legacyJa = {
+    'ピンク':'pink', 'ラベンダー':'lavender', 'ミント':'mint', 'スカイ':'sky',
+    'イエロー':'yellow', 'ピーチ':'peach', 'コーラル':'coral', 'グリーン':'green', 'グレー':'gray',
+  };
+  return legacyJa[l] || 'lavender';
+}
+// スプレッドシートから来る日付（2026/10/31 など）を YYYY-MM-DD に揃える
+function normalizeDateStr(v) {
+  const t = String(v || '').trim();
+  if (!t) return '';
+  const m = t.match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})/);
+  if (!m) return t;
+  return `${m[1]}-${String(m[2]).padStart(2,'0')}-${String(m[3]).padStart(2,'0')}`;
+}
+function ynToFlag(v) { return v === 'あり' ? 'ok' : (v === 'なし' ? 'no' : ''); }
+function flagToYn(v) { return v === 'ok' ? 'あり' : (v === 'no' ? 'なし' : ''); }
+function onlineJaToFlag(v) { return v === 'あり' ? 'yes' : ''; }
+function onlineFlagToJa(v) { return v === 'yes' ? 'あり' : 'なし'; }
+function typeJaToKey(v) { return v === 'イベント' ? 'event' : 'normal'; }
+function typeKeyToJa(v) { return v === 'event' ? 'イベント' : '通常'; }
+function nameColorJaToKey(v) { return v === 'ピンク' ? 'pink' : 'purple'; }
+function nameColorKeyToJa(v) { return v === 'pink' ? 'ピンク' : 'パープル（通常）'; }
+
+let gsiAccessToken = null;
+let gsiTokenClient = null;
+let pendingAfterSignIn = null;
+
+function gsiInit() {
+  if (!window.google || !google.accounts || !google.accounts.oauth2) {
+    setTimeout(gsiInit, 300);
+    return;
+  }
+  gsiTokenClient = google.accounts.oauth2.initTokenClient({
+    client_id: GSI_CONFIG.CLIENT_ID,
+    scope: GSI_CONFIG.SCOPES,
+    callback: async (resp) => {
+      if (resp.error) {
+        document.getElementById('gsi-status').textContent = 'ログインに失敗しました。もう一度お試しください。';
+        return;
+      }
+      gsiAccessToken = resp.access_token;
+      document.getElementById('gsi-overlay').style.display = 'none';
+      renderSchedule();
+      renderMonthCal();
+      const cb = pendingAfterSignIn;
+      pendingAfterSignIn = null;
+      if (cb) cb();
+    },
+  });
+}
+
+// 編集操作の前に呼ぶ。未ログインならログイン画面を出し、ログイン後にcallbackを実行する
+function requestEditAccess(callback) {
+  if (gsiAccessToken) { callback(); return; }
+  pendingAfterSignIn = callback;
+  document.getElementById('gsi-status').textContent = '';
+  document.getElementById('gsi-overlay').style.display = 'flex';
+}
+
+function closeGsiOverlay() {
+  pendingAfterSignIn = null;
+  document.getElementById('gsi-overlay').style.display = 'none';
+}
+
+function gsiSignIn() {
+  document.getElementById('gsi-status').textContent = '';
+  if (!gsiTokenClient) {
+    document.getElementById('gsi-status').textContent = '読み込み中です。数秒後にもう一度お試しください。';
+    return;
+  }
+  gsiTokenClient.requestAccessToken({ prompt: gsiAccessToken ? '' : 'consent' });
+}
+
+async function gsiFetch(url, options = {}) {
+  const res = await fetch(url, {
+    ...options,
+    headers: {
+      Authorization: `Bearer ${gsiAccessToken}`,
+      'Content-Type': 'application/json',
+      ...(options.headers || {}),
+    },
+  });
+  if (res.status === 401) {
+    // トークン切れ→再ログインを促す
+    document.getElementById('gsi-overlay').style.display = 'flex';
+    document.getElementById('gsi-status').textContent = 'セッションが切れました。再度ログインしてください。';
+    throw new Error('unauthorized');
+  }
+  if (!res.ok) {
+    const t = await res.text();
+    throw new Error('Sheets API error: ' + t);
+  }
+  return res.json();
+}
+
+function showSyncNote(show) {
+  document.getElementById('gsi-sync-note').style.display = show ? 'block' : 'none';
+}
+
+// ---- 読み込み(共通パーサー) ----
+// 貼り付けミスなどで紛れ込んだ見出し行を読み飛ばす
+function dropHeaderRows(rows, col1, col2) {
+  return (rows || []).filter(r =>
+    !(String(r[0] || '').trim() === col1 && String(r[1] || '').trim() === col2)
+  );
+}
+
+function applyLoadedRows(classesRows, noticeRows, programsRows, eventsRows, descriptionsRows, closedRows) {
+  // データの中に見出し行が混ざっていても、クラスやイベントとして扱わないようにする
+  closedRows       = dropHeaderRows(closedRows, '日付', '拠点');
+  classesRows      = dropHeaderRows(classesRows, '拠点', '曜日');
+  noticeRows       = dropHeaderRows(noticeRows, '項目', '内容');
+  programsRows     = dropHeaderRows(programsRows, 'タグ', 'クラス名');
+  eventsRows       = dropHeaderRows(eventsRows, '日付', '時間');
+  descriptionsRows = dropHeaderRows(descriptionsRows, 'クラス名', '説明文');
+
+  classes = (classesRows || []).filter(r => r[0]).map(r => ({
+    studio:    STUDIO_JA_REV[r[0]] || 'yakuin',
+    day:       DAY_JA_REV[r[1]] ?? 0,
+    start:     r[2] || '10:00',
+    end:       r[3] || '11:00',
+    name:      r[4] || '',
+    teacher:   r[5] || '',
+    note:      r[6] || '',
+    color:     normalizeColor(colorJaToKey(r[7])),
+    childcare: ynToFlag(r[8]),
+    online:    onlineJaToFlag(r[9]),
+    type:      typeJaToKey(r[10]),
+    repeat:    ({ '単発':'once', '隔週':'biweekly', '第N曜日':'nth' })[r[11]] || 'weekly',
+    nth:       r[15] || '',
+    tags:      r[16] || '',
+    exceptions: r[17] || '',
+    date:      normalizeDateStr(r[12]),
+    startDate: normalizeDateStr(r[13]),
+    endDate:   normalizeDateStr(r[14]),
+  }));
+
+  // お知らせ設定・お知らせプログラムは「月ごと」に保存する
+  // 1行目=対象月(YYYY-MM), キャッチコピー, 店休日案内
+  noticeByMonth = (noticeRows || []).filter(r => r[0]).map(r => ({
+    month: r[0], catch: r[1] || '', closed: r[2] || '',
+  }));
+  programsByMonth = (programsRows || []).filter(r => r[0] && r[2]).map(r => ({
+    month: r[0], tag: r[1] || '', name: r[2] || '',
+    nameColor: nameColorJaToKey(r[3]), desc: r[4] || '', qrUrl: r[5] || '',
+  }));
+  refreshNoticeDataForCurrentMonth();
+
+  eventDetails = (eventsRows || []).filter(r => r[4]).map(r => ({
+    date: normalizeDateStr(r[0]), time: r[1] || '', studio: r[2] || '', teacher: r[3] || '',
+    name: r[4] || '', desc: r[5] || '', photo: r[6] || '',
+    childcare: ynToFlag(r[7]),
+    online: onlineJaToFlag(r[8]),
+  }));
+
+  // 休講日：クラスのデータとは別の層。1行消せば元通りになる。
+  // 拠点が空欄なら全拠点。拠点名が読めない行は、事故防止のため何も休講にしない。
+  closedDays = (closedRows || []).filter(r => r[0]).map(r => ({
+    date:   normalizeDateStr(r[0]),
+    studio: String(r[1] || '').trim()
+              ? (STUDIO_JA_REV[String(r[1]).trim()] || '__unknown__') : '',
+    range:  String(r[2] || '').trim() || '終日',
+    note:   r[3] || '',
+  })).filter(cd => /^\d{4}-\d{2}-\d{2}$/.test(cd.date));
+
+  // クラス名 → 説明文
+  classDescriptions = {};
+  (descriptionsRows || []).forEach(r => {
+    const name = (r[0] || '').trim();
+    if (name) classDescriptions[name] = r[1] || '';
+  });
+}
+
+// 「対象月」欄に入っているYYYY-MM文字列を取得
+function getCurrentTargetMonth() {
+  const el = document.getElementById('target-month');
+  return (el && el.value) || '';
+}
+
+// noticeByMonth/programsByMonthから、現在の対象月の内容をnoticeDataに反映する
+function refreshNoticeDataForCurrentMonth() {
+  const m = getCurrentTargetMonth();
+  const entry = noticeByMonth.find(n => n.month === m);
+  noticeData = {
+    catch:  entry ? entry.catch  : '',
+    closed: entry ? entry.closed : '',
+    programs: programsByMonth.filter(p => p.month === m)
+      .map(p => ({ tag: p.tag, name: p.name, nameColor: p.nameColor, desc: p.desc, qrUrl: p.qrUrl || '' })),
+  };
+}
+
+// 一般公開用：ログイン不要でスケジュールを読み込む（Apps Script経由）
+async function publicLoadAll() {
+  showSyncNote(true);
+  try {
+    const res = await fetch(PUBLIC_API_URL);
+    if (!res.ok) throw new Error('public api error: ' + res.status);
+    const data = await res.json();
+    applyLoadedRows(data.classesRows, data.noticeRows, data.programsRows, data.eventsRows, data.descriptionsRows, data.closedRows);
+  } catch (e) {
+    console.error(e);
+    alert('スケジュールデータの読み込みに失敗しました。時間をおいて再度お試しください。');
+  } finally {
+    showSyncNote(false);
+    updateMonth(); renderSchedule(); renderNotice(); renderEventCards();
+  }
+}
+
+// ---- 書き込み ----
+// 保存に失敗したときは「保存されていない」ことをはっきり伝える
+function alertSaveFailed(e) {
+  const detail = (e && e.message) ? `\n\n原因：${e.message}` : '';
+  alert('⚠️ スプレッドシートに保存できませんでした。' + detail +
+        '\n\n変更内容は画面に表示されているだけで、まだ保存されていません。' +
+        '\nこのままページを閉じたり再読み込みすると失われます。' +
+        '\n原因を取り除いてから、もう一度保存してください。');
+}
+
+// Googleスプレッドシートの1セルに入れられる上限（安全を見て少なめに設定）
+const SHEET_CELL_MAX = 45000;
+
+// 保存する内容に、1セルの上限を超える値が無いか事前に確認する
+function findOversizedCell(values) {
+  for (let r = 0; r < values.length; r++) {
+    for (let c = 0; c < values[r].length; c++) {
+      const v = values[r][c];
+      if (typeof v === 'string' && v.length > SHEET_CELL_MAX) {
+        return { row: r + 1, col: c + 1, length: v.length };
+      }
+    }
+  }
+  return null;
+}
+
+async function gsiClearAndWrite(sheetName, range, values) {
+  // 上限を超える値があれば、何も変更せずに中止する（消してから失敗するのを防ぐ）
+  const tooBig = findOversizedCell(values);
+  if (tooBig) {
+    throw new Error(`セルの文字数が上限を超えています（${tooBig.row}件目・${tooBig.length.toLocaleString()}文字）。`);
+  }
+
+  // 範囲（例 "A4:I1000"）から、開始行・列と終了行・列を取り出す
+  const a1 = range.slice(range.lastIndexOf('!') + 1);
+  const m = a1.match(/^([A-Z]+)(\d+):([A-Z]+)(\d+)$/);
+  const startCol = m ? m[1] : 'A';
+  const firstRow = m ? Number(m[2]) : 4;
+  const endCol   = m ? m[3] : 'Z';
+  const lastRow  = m ? Number(m[4]) : 1000;
+
+  // ① 先に新しい内容を書き込む
+  //    （先に消すと、書き込みに失敗したときにデータが失われてしまうため）
+  if (values.length) {
+    const writeRange = `${sheetName}!${startCol}${firstRow}`;
+    const updateUrl = `https://sheets.googleapis.com/v4/spreadsheets/${GSI_CONFIG.SPREADSHEET_ID}/values/${encodeURIComponent(writeRange)}?valueInputOption=USER_ENTERED`;
+    await gsiFetch(updateUrl, { method: 'PUT', body: JSON.stringify({ range: writeRange, values }) });
+  }
+
+  // ② 書き込みが成功してから、余った古い行だけを消す
+  const restStart = firstRow + values.length;
+  if (restStart <= lastRow) {
+    const clearRange = `${sheetName}!${startCol}${restStart}:${endCol}${lastRow}`;
+    const clearUrl = `https://sheets.googleapis.com/v4/spreadsheets/${GSI_CONFIG.SPREADSHEET_ID}/values/${encodeURIComponent(clearRange)}:clear`;
+    await gsiFetch(clearUrl, { method: 'POST' });
+  }
+}
+
+// シートが無ければ作成する（クラス説明シートの初回保存用）
+async function gsiEnsureSheet(sheetName, headers) {
+  const infoUrl = `https://sheets.googleapis.com/v4/spreadsheets/${GSI_CONFIG.SPREADSHEET_ID}?fields=sheets.properties.title`;
+  const info = await gsiFetch(infoUrl);
+  const exists = (info.sheets || []).some(sh => sh.properties && sh.properties.title === sheetName);
+  if (exists) return;
+
+  const batchUrl = `https://sheets.googleapis.com/v4/spreadsheets/${GSI_CONFIG.SPREADSHEET_ID}:batchUpdate`;
+  await gsiFetch(batchUrl, {
+    method: 'POST',
+    body: JSON.stringify({ requests: [{ addSheet: { properties: { title: sheetName } } }] }),
+  });
+  // 見出し行を入れておく
+  const cols = (headers && headers.length) ? headers : ['クラス名', '説明文'];
+  const lastCol = String.fromCharCode(64 + cols.length);
+  const headRange = `${sheetName}!A3:${lastCol}3`;
+  const headUrl = `https://sheets.googleapis.com/v4/spreadsheets/${GSI_CONFIG.SPREADSHEET_ID}/values/${encodeURIComponent(headRange)}?valueInputOption=USER_ENTERED`;
+  await gsiFetch(headUrl, { method: 'PUT', body: JSON.stringify({ range: headRange, values: [cols] }) });
+}
+
+// クラス名ごとの説明文を保存する
+async function gsiSaveClosedDays() {
+  showSyncNote(true);
+  try {
+    await gsiEnsureSheet(SHEETS.closed, ['日付', '拠点', '範囲', 'メモ']);
+    const values = closedDays
+      .filter(cd => cd.date)
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .map(cd => [
+        cd.date,
+        cd.studio ? (STUDIO_JA[cd.studio] || '') : '',
+        cd.range || '終日',
+        cd.note || '',
+      ]);
+    await gsiClearAndWrite(SHEETS.closed, `${SHEETS.closed}!A4:D1000`, values);
+  } catch (e) { console.error(e); alertSaveFailed(e); throw e; }
+  finally { showSyncNote(false); }
+}
+
+async function gsiSaveDescriptions() {
+  showSyncNote(true);
+  try {
+    await gsiEnsureSheet(SHEETS.descriptions);
+    const values = Object.entries(classDescriptions)
+      .filter(([name]) => name)
+      .map(([name, desc]) => [name, desc || '']);
+    await gsiClearAndWrite(SHEETS.descriptions, `${SHEETS.descriptions}!A4:B1000`, values);
+  } catch (e) { console.error(e); alertSaveFailed(e); }
+  finally { showSyncNote(false); }
+}
+
+async function gsiSaveClasses() {
+  showSyncNote(true);
+  try {
+    const values = classes.map(c => [
+      STUDIO_JA[c.studio] || '薬院', DAYS[c.day], c.start, c.end, c.name, c.teacher, c.note,
+      colorKeyToJa(normalizeColor(c.color)), flagToYn(c.childcare), onlineFlagToJa(c.online), typeKeyToJa(c.type || 'normal'),
+      ({ once:'単発', biweekly:'隔週', nth:'第N曜日' })[c.repeat] || '毎週',
+      (c.date || ''), (c.startDate || ''), (c.endDate || ''), (c.nth || ''), (c.tags || ''), (c.exceptions || ''),
+    ]);
+    await gsiClearAndWrite(SHEETS.classes, `${SHEETS.classes}!A4:R1000`, values);
+  } catch (e) { console.error(e); alertSaveFailed(e); }
+  finally { showSyncNote(false); }
+}
+
+async function gsiSaveNotice() {
+  showSyncNote(true);
+  try {
+    const settingValues = noticeByMonth.map(n => [n.month, n.catch || '', n.closed || '']);
+    await gsiClearAndWrite(SHEETS.notice, `${SHEETS.notice}!A4:C1000`, settingValues);
+    const programValues = programsByMonth.map(p => [p.month, p.tag || '', p.name || '', nameColorKeyToJa(p.nameColor), p.desc || '', p.qrUrl || '']);
+    await gsiClearAndWrite(SHEETS.programs, `${SHEETS.programs}!A4:F1000`, programValues);
+  } catch (e) { console.error(e); alertSaveFailed(e); }
+  finally { showSyncNote(false); }
+}
+
+async function gsiSaveEvents() {
+  showSyncNote(true);
+  try {
+    const values = eventDetails.map(ev => [
+      ev.date || '', ev.time || '', ev.studio || '', ev.teacher || '', ev.name || '',
+      ev.desc || '', ev.photo || '', flagToYn(ev.childcare), onlineFlagToJa(ev.online),
+    ]);
+    await gsiClearAndWrite(SHEETS.events, `${SHEETS.events}!A4:I1000`, values);
+  } catch (e) { console.error(e); alertSaveFailed(e); }
+  finally { showSyncNote(false); }
+}
+
+// 時間スロット (9:00〜21:00)
+function makeSlots() {
+  const slots = [];
+  for (let h = 7; h <= 21; h++) {
+    slots.push(`${String(h).padStart(2,'0')}:00`);
+    if (h < 21) slots.push(`${String(h).padStart(2,'0')}:30`);
+  }
+  return slots;
+}
+const TIME_SLOTS = makeSlots();
+
+let currentStudio = 'yakuin';
+
+// 表示中のタブに応じてクラスを絞り込む
+// 'online' タブは拠点を問わず、オンライン配信ありのクラスを集める
+function classesForCurrentTab() {
+  if (currentStudio === 'online') return classes.filter(c => c.online === 'yes');
+  return classes.filter(c => c.studio === currentStudio);
+}
+
+// 表示中のタブの名前
+function currentTabLabel() {
+  return currentStudio === 'online' ? 'オンライン配信' : (STUDIOS[currentStudio] || '');
+}
+let activeColorFilters = new Set();   // 空 = すべて表示
+
+function renderColorFilterBar() {
+  const bar = document.getElementById('color-filter-bar');
+  if (!bar) return;
+  bar.innerHTML = '<span style="font-size:12px;color:#888;">絞り込み：</span>';
+
+  const mkBtn = (label, bg, isActive, onClick) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.style.cssText = `font-family:'Noto Sans JP',sans-serif;font-size:12px;padding:5px 12px;border-radius:14px;cursor:pointer;
+      border:1px solid ${isActive ? '#3A2E28' : '#ddd'};background:${bg};color:#3A2E28;
+      ${isActive ? 'box-shadow:0 0 0 2px rgba(58,46,40,.18);font-weight:700;' : 'opacity:.85;'}`;
+    b.onclick = onClick;
+    return b;
+  };
+
+  bar.appendChild(mkBtn('すべて', '#fff', activeColorFilters.size === 0, () => {
+    activeColorFilters.clear();
+    renderColorFilterBar(); renderSchedule(); renderMonthCal();
+  }));
+
+  MEANING_COLORS.forEach(key => {
+    const info = COLORS[key];
+    if (!info) return;
+    bar.appendChild(mkBtn(info.label, info.bg, activeColorFilters.has(key), () => {
+      if (activeColorFilters.has(key)) activeColorFilters.delete(key);
+      else activeColorFilters.add(key);
+      renderColorFilterBar(); renderSchedule(); renderMonthCal();
+    }));
+  });
+}
+
+// 現在の絞り込み条件に合うクラスだけを返す
+function applyColorFilter(list) {
+  if (activeColorFilters.size === 0) return list;
+  return list.filter(c => activeColorFilters.has(normalizeColor(c.color)));
+}
+let classes = [];
+let noticeData = { catch: '', closed: '', programs: [] };
+let noticeByMonth = [];    // [{month:'2026-08', catch, closed}, ...]
+
+// ======= 休講日 =======
+// クラスのデータには一切触らない「別の層」。この配列から1件消せば完全に元通りになる。
+let closedDays = [];   // [{date:'2026-11-23', studio:''（空=全拠点）, range:'終日'|'17:00-23:59', note:''}]
+
+function timeToMinutes(t) {
+  const [h, m] = String(t || '').split(':').map(Number);
+  return isNaN(h) ? NaN : h * 60 + (m || 0);
+}
+
+// range が時間帯指定なら {from,to} を返す。終日なら null。
+function parseClosedRange(range) {
+  const t = String(range || '').trim();
+  if (!t || t === '終日') return null;
+  const m = t.match(/^(\d{1,2}:\d{2})\s*[-－〜~]\s*(\d{1,2}:\d{2})$/);
+  return m ? { from: m[1], to: m[2] } : null;
+}
+
+function closedRangeLabel(cd) {
+  const r = parseClosedRange(cd && cd.range);
+  return r ? `${r.from}〜${r.to} 休講` : '終日休講';
+}
+
+// その日・その拠点にかかっている休講設定
+function closuresFor(dateISO, studioKey) {
+  return closedDays.filter(cd => cd.date === dateISO && (!cd.studio || cd.studio === studioKey));
+}
+
+// 終日休講なら、その設定を返す
+function wholeDayClosure(dateISO, studioKey) {
+  return closuresFor(dateISO, studioKey).find(cd => !parseClosedRange(cd.range)) || null;
+}
+
+// そのクラスが休講にかかるか（終日、または時間帯が重なる）
+function closureForClass(cls, dateISO) {
+  for (const cd of closuresFor(dateISO, cls.studio)) {
+    const r = parseClosedRange(cd.range);
+    if (!r) return cd;
+    const s = timeToMinutes(cls.start), e = timeToMinutes(cls.end);
+    const rs = timeToMinutes(r.from), re = timeToMinutes(r.to);
+    if (!isNaN(s) && !isNaN(e) && s < re && e > rs) return cd;
+  }
+  return null;
+}
+
+// いま表示中のタブで、その日が終日休講か
+function tabWholeDayClosure(dateISO) {
+  if (currentStudio === 'online') {
+    // オンラインタブは拠点が混ざるので、全拠点休講のときだけ終日扱いにする
+    return closedDays.find(cd => cd.date === dateISO && !cd.studio && !parseClosedRange(cd.range)) || null;
+  }
+  return wholeDayClosure(dateISO, currentStudio);
+}
+
+// 管理画面の編集ブロックは「閉じた状態」が既定。開いたものだけ覚えておく。
+const openProgramBlocks = new Set();
+const openEventBlocks   = new Set();
+
+// 見出しに入力内容を出すときのエスケープ
+function escHtml(s) {
+  return String(s).replace(/[&<>"']/g, ch =>
+    ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[ch]));
+}
+let programsByMonth = [];  // [{month:'2026-08', tag, name, nameColor, desc}, ...]
+
+// ── カレンダーナビ ──
+let calView = 'week';           // 'week' | 'month'
+let currentWeekStart = getThisWeekMonday();   // 表示中の週の月曜
+let currentMonthYear = { y: new Date().getFullYear(), m: new Date().getMonth() };
+
+// 表示上の列位置(0-6・月始まり) → 実際の曜日インデックス(0=日〜6=土)
+const DISPLAY_ORDER = [1, 2, 3, 4, 5, 6, 0];
+
+function getThisWeekMonday() {
+  const d = new Date();
+  d.setHours(0,0,0,0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); // 月曜に合わせる
+  return d;
+}
+function addDays(date, n) {
+  const d = new Date(date);
+  d.setDate(d.getDate() + n);
+  return d;
+}
+function fmtMD(date) {
+  return `${date.getMonth()+1}/${date.getDate()}`;
+}
+function fmtMDDay(date) {
+  const days = ['日','月','火','水','木','金','土'];
+  return `${date.getMonth()+1}/${date.getDate()}(${days[date.getDay()]})`;
+}
+function fmtISO(date) {
+  const pad2 = n => (n < 10 ? '0' + n : String(n));
+  return `${date.getFullYear()}-${pad2(date.getMonth()+1)}-${pad2(date.getDate())}`;
+}
+// クラスがその日に該当するか（毎週繰り返し／単発日付／期間限定の毎週に対応）
+// その日が「その月の第何週目のその曜日か」を返す（1〜5）
+function nthWeekdayOfMonth(dateObj) {
+  return Math.floor((dateObj.getDate() - 1) / 7) + 1;
+}
+
+// 基準日からの経過週数（隔週判定用）
+function weeksSince(baseISO, dateObj) {
+  const base = new Date(baseISO + 'T00:00:00');
+  base.setHours(0, 0, 0, 0);
+  const target = new Date(dateObj);
+  target.setHours(0, 0, 0, 0);
+  return Math.floor((target - base) / (7 * 24 * 60 * 60 * 1000));
+}
+
+// 除外日（この日だけ休講・この日だけ変更した日）の判定
+function exceptionList(c) {
+  return String(c.exceptions || '').split(',').map(t => t.trim()).filter(Boolean);
+}
+function hasException(c, iso) {
+  return exceptionList(c).includes(iso);
+}
+function addException(c, iso) {
+  const list = exceptionList(c);
+  if (!list.includes(iso)) list.push(iso);
+  c.exceptions = list.sort().join(',');
+}
+
+function classOccursOn(c, dateObj) {
+  // 単発（日付指定）
+  if (c.repeat === 'once') return c.date === fmtISO(dateObj);
+
+  // 以下は曜日ベースの繰り返し
+  if (c.day !== dateObj.getDay()) return false;
+  const iso = fmtISO(dateObj);
+  if (c.startDate && iso < c.startDate) return false;
+  if (c.endDate && iso > c.endDate) return false;
+  // この日だけ休講／この日だけ別内容に差し替えた日は表示しない
+  if (hasException(c, iso)) return false;
+
+  // 隔週（開始日の週を1週目として、1週おき）
+  if (c.repeat === 'biweekly') {
+    if (!c.startDate) return true; // 開始日未設定なら毎週扱い
+    const w = weeksSince(c.startDate, dateObj);
+    return w >= 0 && w % 2 === 0;
+  }
+
+  // 第N曜日（例：第3木曜日）。nth に 1〜5 が入る。複数指定はカンマ区切り（例 "1,3"）
+  if (c.repeat === 'nth') {
+    if (!c.nth) return false;
+    const targets = String(c.nth).split(',').map(s => Number(s.trim())).filter(n => n >= 1 && n <= 5);
+    return targets.includes(nthWeekdayOfMonth(dateObj));
+  }
+
+  // 毎週
+  return true;
+}
+
+// データはGoogleスプレッドシートに保存されます（gsiSave* / gsiLoadAll 参照）
+function saveData() { return gsiSaveClasses(); }
+function saveNotice() { return gsiSaveNotice(); }
+
+// サンプルお知らせ
+function getSampleNotice() {
+  return {
+    catch: '＼6月スタート！心と体を丁寧に調律する、2つの新プログラムがスタート／',
+    closed: '【店休日】高宮 6/4（木）　平尾 6/9（火）　薬院 6/15（月）17:00以降開講',
+    programs: [
+      {
+        tag: '【今日の私の香りを纏う】',
+        name: 'チョイスアロマヨガ',
+        nameColor: 'pink',
+        desc: '2ヶ月ごとに変わる<b>3種の最高級プラナロム精油クリーム</b>から、その日の直感で1つをチョイス。上質な香りとヨガの相乗効果で、自律神経を整え、日々のこわばりを心地よく解きほぐします。'
+      },
+      {
+        tag: '【変化を楽しむ3ヶ月サイクル】',
+        name: 'ボディ・チューニング・プログラム',
+        nameColor: 'purple',
+        desc: '解剖学的視点から整える<b>「ピラティスベーシック」</b>と、心身の余白を取り戻す<b>「リラックスケアヨガ」</b>に3ヶ月サイクルのテーマを設けます。身体の仕組みを知り、根本から快適なコンディションへと調律していきます。'
+      }
+    ]
+  };
+}
+
+// ======= サンプルデータ =======
+function getSampleData() {
+  return [
+    { studio:'yakuin', day:1, start:'10:00', end:'11:00', name:'ハタヨガ', teacher:'山田先生', note:'', color:'pink', childcare:'ok', online:'yes', type:'normal' },
+    { studio:'yakuin', day:1, start:'11:30', end:'12:30', name:'バレエ基礎', teacher:'田中先生', note:'', color:'lavender', childcare:'no', online:'', type:'normal' },
+    { studio:'yakuin', day:2, start:'10:00', end:'11:00', name:'リラックスヨガ', teacher:'鈴木先生', note:'', color:'mint', childcare:'ok', online:'yes', type:'normal' },
+    { studio:'yakuin', day:2, start:'19:00', end:'20:00', name:'夜ヨガ', teacher:'山田先生', note:'', color:'sky', childcare:'no', online:'', type:'normal' },
+    { studio:'yakuin', day:3, start:'10:30', end:'11:30', name:'フローヨガ', teacher:'田中先生', note:'', color:'yellow', childcare:'ok', online:'', type:'normal' },
+    { studio:'yakuin', day:4, start:'10:00', end:'11:00', name:'ピラティス', teacher:'佐藤先生', note:'', color:'peach', childcare:'no', online:'', type:'normal' },
+    { studio:'yakuin', day:5, start:'10:00', end:'11:00', name:'バレエ中級', teacher:'田中先生', note:'', color:'lavender', childcare:'no', online:'', type:'normal' },
+    { studio:'yakuin', day:5, start:'19:30', end:'20:30', name:'夜バレエ', teacher:'田中先生', note:'体験可', color:'pink', childcare:'no', online:'yes', type:'normal' },
+    { studio:'yakuin', day:6, start:'10:00', end:'11:00', name:'朝ヨガ', teacher:'山田先生', note:'', color:'mint', childcare:'ok', online:'', type:'normal' },
+    { studio:'yakuin', day:0, start:'10:00', end:'11:30', name:'サマーヨガフェス', teacher:'全講師', note:'要予約', color:'coral', childcare:'ok', online:'yes', type:'event' },
+    { studio:'hirao', day:1, start:'10:00', end:'11:00', name:'ハタヨガ', teacher:'木村先生', note:'', color:'pink', childcare:'ok', online:'', type:'normal' },
+    { studio:'hirao', day:3, start:'19:00', end:'20:00', name:'夜ヨガ', teacher:'木村先生', note:'', color:'sky', childcare:'no', online:'yes', type:'normal' },
+    { studio:'hirao', day:6, start:'10:00', end:'11:00', name:'バレエ入門', teacher:'松本先生', note:'', color:'lavender', childcare:'no', online:'', type:'normal' },
+    { studio:'hirao2', day:2, start:'10:00', end:'11:00', name:'マタニティヨガ', teacher:'伊藤先生', note:'', color:'green', childcare:'ok', online:'', type:'normal' },
+    { studio:'hirao2', day:4, start:'10:30', end:'11:30', name:'ヨガ基礎', teacher:'伊藤先生', note:'', color:'yellow', childcare:'ok', online:'', type:'normal' },
+    { studio:'takamiya', day:1, start:'10:00', end:'11:00', name:'ヨガ', teacher:'高橋先生', note:'', color:'mint', childcare:'ok', online:'yes', type:'normal' },
+    { studio:'takamiya', day:4, start:'10:00', end:'11:00', name:'バレエ', teacher:'高橋先生', note:'', color:'lavender', childcare:'no', online:'', type:'normal' },
+    { studio:'takamiya', day:6, start:'10:00', end:'11:30', name:'週末ヨガ', teacher:'高橋先生', note:'体験可', color:'pink', childcare:'ok', online:'', type:'normal' },
+  ];
+}
+
+// ======= カレンダービュー切替 =======
+function setCalView(mode) {
+  calView = mode;
+  document.getElementById('cal-week').style.display   = mode === 'week'  ? '' : 'none';
+  document.getElementById('cal-month').style.display  = mode === 'month' ? '' : 'none';
+  document.getElementById('week-nav').style.display   = mode === 'week'  ? '' : 'none';
+  document.getElementById('month-nav').style.display  = mode === 'month' ? '' : 'none';
+  document.getElementById('btn-week').classList.toggle('active', mode === 'week');
+  document.getElementById('btn-month').classList.toggle('active', mode === 'month');
+  if (mode === 'week')  renderSchedule();
+  if (mode === 'month') renderMonthCal();
+  renderEventCards();
+}
+
+function moveWeek(n) {
+  currentWeekStart = addDays(currentWeekStart, n * 7);
+  renderSchedule();
+  refreshMonthDisplay(currentWeekStart.getFullYear(), currentWeekStart.getMonth());
+}
+function goToday() {
+  currentWeekStart = getThisWeekMonday();
+  renderSchedule();
+  refreshMonthDisplay(currentWeekStart.getFullYear(), currentWeekStart.getMonth());
+}
+function moveMonth(n) {
+  currentMonthYear.m += n;
+  if (currentMonthYear.m > 11) { currentMonthYear.m = 0;  currentMonthYear.y++; }
+  if (currentMonthYear.m < 0)  { currentMonthYear.m = 11; currentMonthYear.y--; }
+  renderMonthCal();
+  refreshMonthDisplay(currentMonthYear.y, currentMonthYear.m);
+}
+function goThisMonth() {
+  const now = new Date();
+  currentMonthYear = { y: now.getFullYear(), m: now.getMonth() };
+  renderMonthCal();
+  refreshMonthDisplay(currentMonthYear.y, currentMonthYear.m);
+}
+
+// ======= スケジュール描画（週表示） =======
+function renderSchedule() {
+  const studio = currentStudio;
+  const studioClasses = applyColorFilter(classesForCurrentTab());
+
+  // 週ヘッダーの日付を更新
+  const thIds = ['th-mon','th-tue','th-wed','th-thu','th-fri','th-sat','th-sun'];
+  const dayNames = ['月','火','水','木','金','土','日'];
+  const today = new Date(); today.setHours(0,0,0,0);
+  thIds.forEach((id, di) => {
+    const d = addDays(currentWeekStart, di);
+    const el = document.getElementById(id);
+    if (!el) return;
+    const isToday = d.getTime() === today.getTime();
+    const closure = tabWholeDayClosure(fmtISO(d));
+    el.innerHTML = `${dayNames[di]}<br><span style="font-size:11px;opacity:0.8">${fmtMD(d)}</span>`
+      + (closure ? `<br><span class="th-closed-badge">休講</span>` : '');
+    el.style.outline = isToday ? '2px solid var(--gold)' : '';
+    // 管理者は日付の見出しをクリックして、その日を休講にできる
+    if (gsiAccessToken) {
+      el.style.cursor = 'pointer';
+      el.title = closure ? 'クリックして休講の設定を変更' : 'クリックしてこの日を休講にする';
+      const iso = fmtISO(d);
+      el.onclick = () => openClosedDayModal(iso);
+    } else {
+      el.style.cursor = '';
+      el.onclick = null;
+    }
+  });
+
+  // 週ラベル更新
+  const wEnd = addDays(currentWeekStart, 6);
+  document.getElementById('week-label').textContent =
+    `${fmtMD(currentWeekStart)} 〜 ${fmtMD(wEnd)}`;
+  document.getElementById('print-heading').textContent =
+    `${currentTabLabel()}　${fmtMD(currentWeekStart)} 〜 ${fmtMD(wEnd)}`;
+
+  // 使用時間スロット
+  // 任意の時刻(5分刻み)を、表示上の30分スロットに丸める
+  function slotOf(t) {
+    const [h, m] = String(t || '').split(':').map(Number);
+    if (isNaN(h)) return '';
+    return `${String(h).padStart(2,'0')}:${m >= 30 ? '30' : '00'}`;
+  }
+  // 時刻を分に変換（文字列比較だと "10:00" < "9:45" のように誤判定するため）
+  function timeToMin(t) {
+    const [h, m] = String(t || '').split(':').map(Number);
+    return isNaN(h) ? NaN : h * 60 + (m || 0);
+  }
+  // 表示中の週に実際に開催されるクラスだけを見て、使われている時間帯を調べる
+  const usedSlots = new Set();
+  for (let di = 0; di < 7; di++) {
+    const d = addDays(currentWeekStart, di);
+    studioClasses.filter(c => classOccursOn(c, d)).forEach(c => {
+      TIME_SLOTS.forEach(slot => {
+        const sMin = timeToMin(slot);
+        const startMin = timeToMin(slotOf(c.start));
+        const endMin = timeToMin(c.end);
+        if (!isNaN(sMin) && !isNaN(startMin) && !isNaN(endMin) && sMin >= startMin && sMin < endMin) {
+          usedSlots.add(slot);
+        }
+      });
+    });
+  }
+  let minH = 9, maxH = 21;
+  if (usedSlots.size > 0) {
+    const hours = studioClasses.map(c => parseInt(c.start)).filter(h => !isNaN(h));
+    const endHours = studioClasses.map(c => parseInt(c.end)).filter(h => !isNaN(h));
+    minH = Math.max(7, Math.min(...hours) - 1);
+    maxH = Math.min(22, Math.max(...endHours) + 1);
+  }
+  const displaySlots = TIME_SLOTS.filter(s => {
+    const h = parseInt(s);
+    return h >= minH && h <= maxH;
+  });
+
+  const tbody = document.getElementById('schedule-body');
+  tbody.innerHTML = '';
+
+  displaySlots.forEach((slot, slotIdx) => {
+    const tr = document.createElement('tr');
+    // 1週間を通してクラスが無い時間帯は、行の高さを小さくする
+    if (!usedSlots.has(slot)) tr.classList.add('empty-slot');
+    const tdTime = document.createElement('td');
+    tdTime.className = 'time-cell';
+    tdTime.textContent = slot;
+    tr.appendChild(tdTime);
+
+    DAYS.forEach((day, di) => {
+      const actualDay = DISPLAY_ORDER[di];
+      const td = document.createElement('td');
+      if (actualDay === 0) td.classList.add('sun-col');
+      if (actualDay === 6) td.classList.add('sat-col');
+      const cellDate = addDays(currentWeekStart, di);
+      if (cellDate.getTime() === today.getTime()) td.classList.add('today-col');
+
+      // 終日休講の日は、クラスを出さずに「休講」の帯だけを出す
+      const dayClosure = tabWholeDayClosure(fmtISO(cellDate));
+      if (dayClosure) {
+        td.classList.add('closed-col');
+        if (slotIdx === 0) {
+          const band = document.createElement('div');
+          band.className = 'closed-band';
+          band.innerHTML = `<div class="closed-band-title">休 講</div>`
+            + (dayClosure.note ? `<div class="closed-band-note">${escHtml(dayClosure.note)}</div>` : '');
+          td.appendChild(band);
+        }
+        tr.appendChild(td);
+        return;
+      }
+
+      // 5分刻みの開始時刻でも、その時刻を含む30分スロットの行に表示する
+      const matched = studioClasses.filter(c => classOccursOn(c, cellDate) && slotOf(c.start) === slot)
+        .sort((a, b) => String(a.start).localeCompare(String(b.start)));
+
+      // 同じ時間帯に複数クラスがある場合は横に並べる
+      let host = td;
+      if (matched.length > 1) {
+        host = document.createElement('div');
+        host.style.cssText = 'display:flex;gap:3px;align-items:stretch;';
+        td.appendChild(host);
+      }
+
+      matched.forEach(cls => {
+        const colInfo = COLORS[normalizeColor(cls.color)] || COLORS.lavender;
+        const div = document.createElement('div');
+        div.className = 'class-cell';
+        div.style.background = colInfo.bg;
+        div.style.color = colInfo.fg;
+        // 時間帯だけの休講にかかるクラスは、グレーにして「休講」と出す
+        const partClosure = closureForClass(cls, fmtISO(cellDate));
+        if (partClosure) {
+          div.classList.add('is-closed');
+          div.style.background = '';
+          div.style.color = '';
+        }
+        // 実際の所要時間（分）から高さを計算（30分=58px換算）
+        const toMin = t => { const [h,m] = String(t||'').split(':').map(Number); return isNaN(h) ? 0 : h*60+m; };
+        const durMin = Math.max(toMin(cls.end) - toMin(cls.start), 30);
+        div.style.minHeight = Math.round(durMin / 30 * 58) + 'px';
+
+        if (cls.type === 'event') div.classList.add('is-event');
+        const closedHTML   = partClosure ? `<span class="closed-stamp">休 講</span>` : '';
+        const eventHTML    = cls.type === 'event' ? `<span class="event-ribbon">★ イベント</span>` : '';
+        const childcareHTML = cls.childcare === 'ok' ? `<span class="childcare-badge childcare-ok">🍼 託児あり</span>`
+                            : cls.childcare === 'no' ? `<span class="childcare-badge childcare-no">託児なし</span>` : '';
+        const onlineHTML   = cls.online === 'yes' ? `<span class="online-badge">📷 配信あり</span>` : '';
+        // オンラインタブでは拠点が混ざるので、どの拠点かを表示する
+        const studioHTML = currentStudio === 'online'
+          ? `<div class="class-note">📍 ${STUDIOS[cls.studio] || ''}</div>` : '';
+
+        div.innerHTML = `
+          ${closedHTML}
+          ${eventHTML}
+          <div>${tagsToHTML(cls.tags)}</div>
+          <div class="class-name">${cls.name}</div>
+          ${studioHTML}
+          <div class="class-teacher">${cls.teacher || ''}</div>
+          ${cls.note ? `<div class="class-note">${cls.note}</div>` : ''}
+          <div class="class-time">${cls.start}〜${cls.end}</div>
+          <div style="display:flex;flex-wrap:wrap;gap:3px;">${childcareHTML}${onlineHTML}</div>
+        `;
+        if (matched.length > 1) {
+          div.style.flex = '1 1 0';
+          div.style.minWidth = '0';
+        }
+        div.style.cursor = 'pointer';
+        div.title = 'クリックして詳細を見る';
+        div.onclick = (e) => { e.stopPropagation(); openClassDetail(classes.indexOf(cls), fmtISO(cellDate)); };
+        host.appendChild(div);
+      });
+
+      // 空欄セルをクリックしたら、その曜日・時間で新規クラスを追加（管理者のみ）
+      if (gsiAccessToken && matched.length === 0) {
+        td.style.cursor = 'pointer';
+        td.title = 'クリックしてクラスを追加';
+        td.classList.add('addable-cell');
+        // クリックしたセルの日付も渡しておく（「単発」に切り替えたとき日付が空にならないように）
+        const addISO = fmtISO(cellDate);
+        td.onclick = () => openClassAddModal(actualDay, slot, addISO, 'weekly');
+      }
+
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+
+  // 凡例（色の意味を常に表示）
+  const legend = document.getElementById('legend');
+  legend.innerHTML = '<span style="font-size:11px;color:#888;margin-right:8px;">色の見方：</span>';
+  MEANING_COLORS.forEach(c => {
+    const info = COLORS[c];
+    if (!info) return;
+    legend.innerHTML += `
+      <div class="legend-item">
+        <div class="legend-dot" style="background:${info.bg}"></div>
+        <span>${info.label}</span>
+      </div>`;
+  });
+}
+
+// ======= 月カレンダー描画 =======
+function renderMonthCal() {
+  const { y, m } = currentMonthYear;
+  const studio = currentStudio;
+  const studioClasses = applyColorFilter(classesForCurrentTab());
+  const today = new Date(); today.setHours(0,0,0,0);
+
+  // 月ナビラベル
+  document.getElementById('month-nav-label').textContent = `${y}年${m+1}月`;
+  document.getElementById('print-heading').textContent = `${currentTabLabel()}　${y}年${m+1}月`;
+
+  const firstDay = new Date(y, m, 1);
+  const lastDay  = new Date(y, m+1, 0);
+  const startDate = new Date(firstDay);
+  startDate.setDate(startDate.getDate() - ((startDate.getDay() + 6) % 7)); // 週の月曜に合わせる
+
+  const tbody = document.getElementById('month-body');
+  tbody.innerHTML = '';
+
+  let cur = new Date(startDate);
+  while (cur <= lastDay || cur.getDay() !== 1) {
+    const tr = document.createElement('tr');
+    for (let di = 0; di < 7; di++) {
+      const td = document.createElement('td');
+      const isThisMonth = cur.getMonth() === m;
+      const isToday = cur.getTime() === today.getTime();
+      if (!isThisMonth) td.classList.add('other-month');
+      if (di === 5) td.classList.add('sat-col');
+      if (di === 6) td.classList.add('sun-col');
+      if (isToday) td.classList.add('today-col');
+
+      const dayOfWeek = cur.getDay();
+      const dateNum = document.createElement('div');
+      dateNum.className = 'month-date-num' + (di===6?' sun':di===5?' sat':'');
+      dateNum.textContent = cur.getDate();
+      td.appendChild(dateNum);
+
+      // この日のクラスを表示（毎週繰り返し／単発日付に対応）
+      if (isThisMonth) {
+        const monthClosure = tabWholeDayClosure(fmtISO(cur));
+        if (monthClosure) {
+          td.classList.add('closed-col');
+          const band = document.createElement('div');
+          band.className = 'closed-band';
+          band.innerHTML = `<div class="closed-band-title">休 講</div>`
+            + (monthClosure.note ? `<div class="closed-band-note">${escHtml(monthClosure.note)}</div>` : '');
+          td.appendChild(band);
+          tr.appendChild(td);
+          cur = addDays(cur, 1);
+          continue;
+        }
+        const dayClasses = studioClasses.filter(c => classOccursOn(c, cur))
+          .sort((a, b) => String(a.start).localeCompare(String(b.start)));
+        const maxShow = 3;
+        dayClasses.slice(0, maxShow).forEach(cls => {
+          const colInfo = COLORS[normalizeColor(cls.color)] || COLORS.lavender;
+          const pill = document.createElement('div');
+          pill.className = 'month-class-pill' + (cls.type === 'event' ? ' is-event' : '');
+          pill.style.background = colInfo.bg;
+          pill.style.color = colInfo.fg;
+          pill.textContent = `${cls.start} ${cls.name}`;
+          pill.style.cursor = 'pointer';
+          pill.title = 'クリックして詳細を見る';
+          // cur はループで進むので、この日の日付をここで確定させておく
+          const pillISO = fmtISO(cur);
+          pill.onclick = (e) => { e.stopPropagation(); openClassDetail(classes.indexOf(cls), pillISO); };
+          td.appendChild(pill);
+        });
+        if (dayClasses.length > maxShow) {
+          const more = document.createElement('div');
+          more.className = 'month-more';
+          more.textContent = `他 ${dayClasses.length - maxShow} 件`;
+          td.appendChild(more);
+        }
+
+        // 日付セルをクリックすると、その日のスケジュールをすべて表示する
+        if (dayClasses.length > 0) {
+          const dayISO = fmtISO(cur);
+          td.style.cursor = 'pointer';
+          td.title = 'クリックしてこの日の予定をすべて見る';
+          td.onclick = () => openDayDetail(dayISO);
+        }
+
+        // 管理者のみ：その日に新規クラスを追加するボタン
+        if (gsiAccessToken) {
+          const addBtn = document.createElement('div');
+          addBtn.textContent = '＋ 追加';
+          addBtn.style.cssText = 'font-size:10px;color:#b9a88a;cursor:pointer;padding:2px 0;';
+          addBtn.title = 'この日にクラスを追加';
+          const dISO = fmtISO(cur);
+          addBtn.onclick = (e) => {
+            e.stopPropagation();
+            openClassAddModal(dayOfWeek, '10:00', dISO);
+          };
+          td.appendChild(addBtn);
+        }
+      }
+
+      tr.appendChild(td);
+      cur = addDays(cur, 1);
+    }
+    tbody.appendChild(tr);
+    if (cur > lastDay && cur.getDay() === 1) break;
+  }
+}
+
+// ======= クラス説明の入力 =======
+function renderClassDescForm() {
+  const container = document.getElementById('class-desc-blocks');
+  if (!container) return;
+  container.innerHTML = '';
+
+  // 登録されているクラス名を重複なく取り出す
+  const names = Array.from(new Set(
+    classes.map(c => (c.name || '').trim()).filter(Boolean)
+  )).sort((a, b) => a.localeCompare(b, 'ja'));
+
+  if (names.length === 0) {
+    container.innerHTML = '<div style="color:#999;font-size:13px;">クラスが登録されると、ここに説明文の入力欄が出ます。</div>';
+    return;
+  }
+
+  names.forEach(name => {
+    const row = document.createElement('div');
+    row.className = 'notice-input-row';
+    row.style.marginBottom = '10px';
+
+    const label = document.createElement('label');
+    label.textContent = name;
+    label.style.cssText = 'min-width:190px;max-width:190px;font-size:12px;color:#3A2E28;word-break:break-word;';
+
+    const ta = document.createElement('textarea');
+    ta.value = classDescriptions[name] || '';
+    ta.placeholder = '例：呼吸に合わせてゆっくり動く、はじめての方にも安心のクラスです。';
+    ta.rows = 2;
+    ta.oninput = e => { classDescriptions[name] = e.target.value; };
+
+    row.appendChild(label);
+    row.appendChild(ta);
+    container.appendChild(row);
+  });
+}
+
+async function saveDescriptionsAndShow() {
+  await gsiSaveDescriptions();
+  alert('クラス説明を保存しました。');
+}
+
+// ======= クラス詳細（一般の方も見られる） =======
+let cdCurrentIndex = null;
+let cdCurrentDate = null;   // クリックされた「その日」の日付（YYYY-MM-DD）
+
+function openClassDetail(idx, occurrenceISO) {
+  const cls = classes[idx];
+  if (!cls) return;
+  cdCurrentIndex = idx;
+  cdCurrentDate = occurrenceISO || null;
+
+  const colInfo = COLORS[normalizeColor(cls.color)] || COLORS.lavender;
+  document.getElementById('cd-color-bar').style.background = colInfo.bg;
+
+  const badges = [];
+  if (cls.type === 'event') badges.push('<span class="event-ribbon">★ イベント</span>');
+  badges.push(tagsToHTML(cls.tags));
+  document.getElementById('cd-badges').innerHTML = badges.join('');
+
+  document.getElementById('cd-name').textContent = cls.name || '';
+  document.getElementById('cd-teacher').textContent = cls.teacher ? `講師：${cls.teacher}` : '';
+
+  const rows = [];
+  rows.push(`<div>🕒 ${cls.start}〜${cls.end}　${describeRepeat(cls)}</div>`);
+  rows.push(`<div>📍 ${STUDIOS[cls.studio] || ''}</div>`);
+  rows.push(`<div>🏃 運動量の目安：${colInfo.label}</div>`);
+  const opts = [];
+  if (cls.childcare === 'ok') opts.push('🍼 託児あり');
+  if (cls.childcare === 'no') opts.push('託児なし');
+  if (cls.online === 'yes') opts.push('📷 オンライン配信あり');
+  if (opts.length) rows.push(`<div>${opts.join('　')}</div>`);
+  document.getElementById('cd-meta').innerHTML = rows.join('');
+
+  // 休講日・変更日がある場合は補足表示
+  const exList = exceptionList(cls);
+  if (exList.length) {
+    const upcoming = exList.filter(d => d >= fmtISO(new Date()));
+    if (upcoming.length) {
+      rows.push(`<div style="color:#a05050;">⚠️ お休み／別内容の日：${upcoming.map(d => d.replace(/-/g,'/')).join('、')}</div>`);
+      document.getElementById('cd-meta').innerHTML = rows.join('');
+    }
+  }
+
+  const desc = classDescriptions[(cls.name || '').trim()] || '';
+  document.getElementById('cd-desc').textContent = desc;
+  document.getElementById('cd-note').textContent = cls.note ? `※ ${cls.note}` : '';
+
+  document.getElementById('cd-admin').style.display = gsiAccessToken ? 'block' : 'none';
+  document.getElementById('class-detail-overlay').style.display = 'flex';
+}
+
+// 繰り返し方法を日本語で説明する
+function describeRepeat(cls) {
+  const dayName = DAYS[cls.day] || '';
+  if (cls.repeat === 'once') return cls.date ? `${cls.date.replace(/-/g, '/')} のみ` : '単発';
+  if (cls.repeat === 'biweekly') return `隔週${dayName}曜`;
+  if (cls.repeat === 'nth') {
+    const ns = String(cls.nth || '').split(',').map(t => t.trim()).filter(Boolean);
+    return ns.length ? `第${ns.join('・')}${dayName}曜` : `${dayName}曜`;
+  }
+  return `毎週${dayName}曜`;
+}
+
+function closeClassDetail() {
+  cdCurrentIndex = null;
+  cdCurrentDate = null;
+  document.getElementById('class-detail-overlay').style.display = 'none';
+}
+
+function cdEdit() {
+  const idx = cdCurrentIndex;
+  const occ = cdCurrentDate;
+  closeClassDetail();
+  if (idx != null) openClassEditModal(idx, false, occ);
+}
+
+// ======= 日別スケジュール詳細 =======
+function openDayDetail(dayISO) {
+  const d = new Date(dayISO + 'T00:00:00');
+  const dayClasses = applyColorFilter(classesForCurrentTab())
+    .filter(c => classOccursOn(c, d))
+    .sort((a, b) => String(a.start).localeCompare(String(b.start)));
+
+  document.getElementById('dd-title').textContent = fmtMDDay(d) + ' の予定';
+  document.getElementById('dd-studio').textContent = currentTabLabel();
+
+  const list = document.getElementById('dd-list');
+  list.innerHTML = '';
+
+  const ddClosure = tabWholeDayClosure(dayISO);
+  if (ddClosure) {
+    list.innerHTML = `<div style="background:#6b5b4a;color:#fff;border-radius:6px;padding:12px 14px;margin-bottom:10px;">
+      <div style="font-weight:700;letter-spacing:.08em;">休 講</div>
+      ${ddClosure.note ? `<div style="font-size:12px;opacity:.85;margin-top:4px;">${escHtml(ddClosure.note)}</div>` : ''}
+    </div>`;
+    document.getElementById('day-detail-overlay').style.display = 'flex';
+    return;
+  }
+
+  if (dayClasses.length === 0) {
+    list.innerHTML = '<div style="color:#999;font-size:13px;padding:8px 0;">この日の予定はありません。</div>';
+  }
+
+  dayClasses.forEach(cls => {
+    const colInfo = COLORS[normalizeColor(cls.color)] || COLORS.lavender;
+    const row = document.createElement('div');
+    row.style.cssText = `border-left:5px solid ${colInfo.bg};background:#fbf9f6;border-radius:5px;
+      padding:10px 12px;margin-bottom:8px;`;
+
+    const badges = [];
+    if (cls.type === 'event') badges.push('<span class="event-ribbon">★ イベント</span>');
+    if (cls.childcare === 'ok') badges.push('<span class="childcare-badge childcare-ok">🍼 託児あり</span>');
+    if (cls.childcare === 'no') badges.push('<span class="childcare-badge childcare-no">託児なし</span>');
+    if (cls.online === 'yes') badges.push('<span class="online-badge">📷 配信あり</span>');
+
+    row.innerHTML = `
+      <div style="font-size:13px;font-weight:700;color:#3A2E28;">${cls.start}〜${cls.end}</div>
+      <div>${tagsToHTML(cls.tags)}</div>
+      <div style="font-size:14px;font-weight:600;color:#3A2E28;margin:2px 0;">${cls.name || ''}</div>
+      ${currentStudio === 'online' ? `<div style="font-size:12px;color:#8a7a68;">📍 ${STUDIOS[cls.studio] || ''}</div>` : ''}
+      ${cls.teacher ? `<div style="font-size:12px;color:#8a7a68;">${cls.teacher}</div>` : ''}
+      ${cls.note ? `<div style="font-size:12px;color:#8a7a68;">${cls.note}</div>` : ''}
+      <div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;">${badges.join('')}</div>
+    `;
+
+    row.style.cursor = 'pointer';
+    row.title = 'クリックして詳細を見る';
+    row.onclick = () => { closeDayDetail(); openClassDetail(classes.indexOf(cls), dayISO); };
+    list.appendChild(row);
+  });
+
+  document.getElementById('day-detail-overlay').style.display = 'flex';
+}
+
+function closeDayDetail() {
+  document.getElementById('day-detail-overlay').style.display = 'none';
+}
+
+// ======= データ入力テーブル描画 =======
+function renderDataTable() {
+  const tbody = document.getElementById('data-table-body');
+  tbody.innerHTML = '';
+  classes.forEach((cls, i) => addRowWithData(cls, i));
+}
+
+// ======= クラス編集モーダル（スケジュール表示から直接編集） =======
+let cemEditIndex = null;
+let cemIsNew = false;
+let cemOccurrenceDate = null;  // クリックして開いた「その日」の日付
+
+function cemToggleRepeatFields() {
+  const mode = document.getElementById('cem-repeat').value;
+  const isOnce = mode === 'once';
+  // 「単発」に切り替えたとき日付が空なら、クリックした日（なければ今日）を入れておく
+  if (isOnce) {
+    const dEl = document.getElementById('cem-date');
+    if (dEl && !dEl.value) dEl.value = cemOccurrenceDate || fmtISO(new Date());
+  }
+  document.getElementById('cem-date-row').style.display = isOnce ? '' : 'none';
+  document.getElementById('cem-nth-row').style.display = mode === 'nth' ? '' : 'none';
+  document.getElementById('cem-startdate-row').style.display = isOnce ? 'none' : '';
+  document.getElementById('cem-enddate-row').style.display = isOnce ? 'none' : '';
+  cemEchoDate();
+}
+
+// 日付欄の中身を、その場で日本語で読み上げて見せる。
+// 日付欄は数字を打っただけでは入らないことがあり、入っていないことに気づけないため。
+function cemEchoDate() {
+  const el = document.getElementById('cem-date');
+  const echo = document.getElementById('cem-date-echo');
+  if (!el || !echo) return;
+  const v = el.value;
+  if (!v) {
+    echo.style.color = '#c04040';
+    echo.textContent = '⚠ 日付が入っていません（カレンダーのアイコンから選んでください）';
+    return;
+  }
+  const d = new Date(v + 'T00:00:00');
+  const y = d.getFullYear();
+  if (isNaN(d.getTime()) || y < 2000 || y > 2100) {
+    echo.style.color = '#c04040';
+    echo.textContent = `⚠ 日付がおかしいようです（${v}）。入れ直してください。`;
+    return;
+  }
+  echo.style.color = '#2a7a3a';
+  echo.textContent = `✓ ${y}年${d.getMonth() + 1}月${d.getDate()}日（${DAYS[d.getDay()]}）`;
+}
+
+// 空欄クリックから新規クラスを追加する
+function openClassAddModal(dayIdx, slot, dateISO, defaultRepeat) {
+  const cls = {
+    studio: (currentStudio === 'online' ? 'yakuin' : currentStudio), type: 'normal',
+    repeat: defaultRepeat || (dateISO ? 'once' : 'weekly'), nth: '', tags: '',
+    day: dayIdx, date: dateISO || '', startDate: '', endDate: '',
+    start: slot, end: addMinutesToTime(slot, 60),
+    name: '', teacher: '', note: '', color: 'lavender', childcare: '', online: '',
+  };
+  classes.push(cls);
+  openClassEditModal(classes.length - 1, true);
+}
+
+function addMinutesToTime(t, mins) {
+  const [h, m] = String(t || '10:00').split(':').map(Number);
+  let total = h * 60 + m + mins;
+  if (total > 23 * 60 + 55) total = 23 * 60 + 55;
+  return `${String(Math.floor(total / 60)).padStart(2,'0')}:${String(total % 60).padStart(2,'0')}`;
+}
+
+function openClassEditModal(idx, isNew, occurrenceISO) {
+  if (idx < 0 || idx == null) return;
+  cemEditIndex = idx;
+  cemIsNew = !!isNew;
+  cemOccurrenceDate = occurrenceISO || null;
+  const cls = classes[idx];
+  if (!cls) return;
+  const titleEl = document.getElementById('cem-title');
+  if (titleEl) titleEl.textContent = isNew ? 'クラスを追加' : 'クラスを編集';
+  const delBtn = document.getElementById('cem-delete-btn');
+  if (delBtn) delBtn.style.display = isNew ? 'none' : '';
+
+  const selStudio = document.getElementById('cem-studio');
+  selStudio.innerHTML = Object.entries(STUDIOS).map(([v,l]) => `<option value="${v}">${l}</option>`).join('');
+  selStudio.value = cls.studio;
+
+  const selDay = document.getElementById('cem-day');
+  selDay.innerHTML = DAYS.map((l,v) => `<option value="${v}">${l}</option>`).join('');
+  selDay.value = String(cls.day);
+
+  const selColor = document.getElementById('cem-color');
+  selColor.innerHTML = Object.entries(COLORS).map(([v,c]) => `<option value="${v}">${c.label}</option>`).join('');
+  selColor.value = normalizeColor(cls.color);
+
+  const hourOpts = Array.from({length: 18}, (_, k) => String(k + 6).padStart(2, '0'));
+  const minOpts = Array.from({length: 12}, (_, k) => String(k * 5).padStart(2, '0'));
+  const fillTime = (hId, mId, val) => {
+    const [h, m] = String(val || '10:00').split(':');
+    const eh = document.getElementById(hId), em = document.getElementById(mId);
+    eh.innerHTML = hourOpts.map(o => `<option value="${o}">${o}</option>`).join('');
+    em.innerHTML = minOpts.map(o => `<option value="${o}">${o}</option>`).join('');
+    // シートには "8:50" のように0なしで入っていることがある。
+    // 選択肢は "08" なので、桁を揃えないと選択が外れ、保存時に時が消えてしまう。
+    const pad = s => String(Number(s)).padStart(2, '0');
+    const hv = isNaN(Number(h)) ? '10' : pad(h);
+    const mv = isNaN(Number(m)) ? '00' : pad(m);
+    eh.value = hourOpts.includes(hv) ? hv : '10';
+    em.value = minOpts.includes(mv) ? mv : '00';
+  };
+  fillTime('cem-start-h', 'cem-start-m', cls.start);
+  fillTime('cem-end-h', 'cem-end-m', cls.end);
+  document.getElementById('cem-type').value = cls.type || 'normal';
+  document.getElementById('cem-repeat').value = cls.repeat || 'weekly';
+  document.getElementById('cem-nth').value = cls.nth || '';
+  const curTags = String(cls.tags || '').split(',').map(t => t.trim());
+  const tagBoxes = document.getElementById('cem-tag-boxes');
+  tagBoxes.innerHTML = Object.entries(TAGS).map(([key, info]) =>
+    `<label style="font-size:13px;cursor:pointer;margin-right:14px;white-space:nowrap;">` +
+    `<input type="checkbox" id="cem-tag-${key}"${curTags.includes(key) ? ' checked' : ''}> ${info.label}</label>`
+  ).join('');
+  document.getElementById('cem-date').value = cls.date || '';
+  document.getElementById('cem-startdate').value = cls.startDate || '';
+  document.getElementById('cem-enddate').value = cls.endDate || '';
+  document.getElementById('cem-name').value = cls.name || '';
+  document.getElementById('cem-teacher').value = cls.teacher || '';
+  document.getElementById('cem-note').value = cls.note || '';
+  document.getElementById('cem-childcare').value = cls.childcare || '';
+  document.getElementById('cem-online').value = cls.online || '';
+  cemToggleRepeatFields();
+
+  document.getElementById('class-edit-overlay').style.display = 'flex';
+}
+
+function closeClassEditModal(discardNew) {
+  // 新規追加をキャンセルした場合は、仮に追加した行を取り消す
+  if (discardNew && cemIsNew && cemEditIndex != null) {
+    classes.splice(cemEditIndex, 1);
+  }
+  cemEditIndex = null;
+  cemIsNew = false;
+  document.getElementById('class-edit-overlay').style.display = 'none';
+}
+
+// 繰り返しクラスを「この日だけ」変更できるか（単発・新規は対象外）
+function canScopeEdit() {
+  if (cemIsNew || cemEditIndex == null || !cemOccurrenceDate) return false;
+  const cls = classes[cemEditIndex];
+  return !!cls && cls.repeat !== 'once';
+}
+
+// 入力欄から現在の内容を読み取る
+function cemReadForm() {
+  return {
+    studio:    document.getElementById('cem-studio').value,
+    type:      document.getElementById('cem-type').value,
+    repeat:    document.getElementById('cem-repeat').value,
+    nth:       document.getElementById('cem-nth').value,
+    tags:      Object.keys(TAGS).filter(t => document.getElementById('cem-tag-' + t).checked).join(','),
+    day:       Number(document.getElementById('cem-day').value),
+    date:      document.getElementById('cem-date').value,
+    startDate: document.getElementById('cem-startdate').value,
+    endDate:   document.getElementById('cem-enddate').value,
+    start:     document.getElementById('cem-start-h').value + ':' + document.getElementById('cem-start-m').value,
+    end:       document.getElementById('cem-end-h').value + ':' + document.getElementById('cem-end-m').value,
+    name:      document.getElementById('cem-name').value,
+    teacher:   document.getElementById('cem-teacher').value,
+    note:      document.getElementById('cem-note').value,
+    color:     document.getElementById('cem-color').value,
+    childcare: document.getElementById('cem-childcare').value,
+    online:    document.getElementById('cem-online').value,
+  };
+}
+
+// 「保存はできるのに画面に出てこない」条件を、保存前に見つける
+function whyClassWouldNotShow(c) {
+  // 時刻が "：50" のように時が欠けていると、どの時間帯にも置けず画面から消える
+  const badTime = t => !/^\d{1,2}:\d{2}$/.test(String(t || '').trim());
+  if (badTime(c.start) || badTime(c.end)) {
+    return `時刻が正しくありません（開始「${c.start || '空欄'}」／終了「${c.end || '空欄'}」）。\n\n`
+         + 'このままだとスケジュールには一切表示されません。\n開始・終了を選び直してください。';
+  }
+  if (c.repeat === 'once') {
+    const v = String(c.date || '').trim();
+    if (!v) {
+      return '「単発（日付指定）」のときは、日付を入れてください。\n\n'
+           + '日付欄は、数字を打つだけでは入らないことがあります。\n'
+           + '右側のカレンダーのアイコンから選ぶと確実です。\n\n'
+           + '空のままだと保存はされますが、スケジュールには一切表示されません。';
+    }
+    const y = Number(v.slice(0, 4));
+    if (!(y >= 2000 && y <= 2100)) {
+      return `日付が「${v}」になっています。\n\n`
+           + '入力の途中で桁がずれた可能性があります。\n'
+           + 'カレンダーのアイコンから選び直してください。';
+    }
+  }
+  if (c.repeat === 'nth' && !String(c.nth || '').trim()) {
+    return '「第◯曜日」のときは、第何週かを選んでください。\n\n'
+         + '未指定のままだと保存はされますが、スケジュールには一切表示されません。';
+  }
+  if (c.startDate && c.endDate && c.startDate > c.endDate) {
+    return '開始日が終了日より後になっています。\n\nこのままだとスケジュールには一切表示されません。';
+  }
+  return '';
+}
+
+async function cemApplyAndRefresh() {
+  closeClassEditModal(false);
+  await saveData();
+  renderSchedule();
+  renderMonthCal();
+  if (document.getElementById('view-data').classList.contains('active')) renderDataTable();
+}
+
+async function cemSave() {
+  if (cemEditIndex == null) return;
+  if (!document.getElementById('cem-name').value.trim()) {
+    alert('クラス名を入力してください。');
+    return;
+  }
+  const edited = cemReadForm();
+
+  // 日付や週の指定が抜けていると、保存はできてもスケジュールに一切出てこない。
+  // 気づけないまま消えたように見えるので、ここで止める。
+  const missing = whyClassWouldNotShow(edited);
+  if (missing) { alert(missing); return; }
+
+  // 繰り返しクラスなら「この日だけ／すべて」を確認する
+  if (canScopeEdit()) {
+    const occ = cemOccurrenceDate;
+    const base = classes[cemEditIndex];
+    openScopeDialog({
+      title: 'このクラスの変更',
+      sub: `${occ.replace(/-/g, '/')} の「${base.name || ''}」`,
+      thisLabel: 'この日だけ変更する',
+      allLabel: 'すべての予定を変更する',
+      onChoose: async (scope) => {
+        if (scope === 'all') {
+          classes[cemEditIndex] = { ...base, ...edited };
+        } else {
+          // 元の繰り返しからこの日を除外し、その日だけの単発クラスを作る
+          addException(base, occ);
+          classes.push({
+            ...edited,
+            repeat: 'once', date: occ, nth: '', startDate: '', endDate: '', exceptions: '',
+          });
+        }
+        await cemApplyAndRefresh();
+      },
+    });
+    return;
+  }
+
+  classes[cemEditIndex] = { ...classes[cemEditIndex], ...edited };
+  await cemApplyAndRefresh();
+}
+
+async function cemDelete() {
+  if (cemEditIndex == null) return;
+
+  // 繰り返しクラスなら「この日だけ休講／すべて削除」を確認する
+  if (canScopeEdit()) {
+    const occ = cemOccurrenceDate;
+    const base = classes[cemEditIndex];
+    openScopeDialog({
+      title: 'このクラスの削除',
+      sub: `${occ.replace(/-/g, '/')} の「${base.name || ''}」`,
+      thisLabel: 'この日だけ休講にする',
+      allLabel: 'すべての予定を削除する',
+      onChoose: async (scope) => {
+        if (scope === 'all') {
+          classes.splice(cemEditIndex, 1);
+        } else {
+          addException(base, occ);
+        }
+        await cemApplyAndRefresh();
+      },
+    });
+    return;
+  }
+
+  if (!confirm('このクラスを削除しますか？')) return;
+  classes.splice(cemEditIndex, 1);
+  await cemApplyAndRefresh();
+}
+
+// ======= 印刷 =======
+// 月表示：A4横1枚にちょうど収まるので、収まるように縮小する。
+// 週表示：1枚に押し込むと読めなくなるため、縮小しない。横幅だけ紙に合わせ、
+//         足りないぶんは次のページに送る（各ページに曜日の見出しが付く）。
+const PRINT_PAGE = { w: 297, h: 210, margin: 10 };   // A4横・余白mm
+
+function applyPrintFit() {
+  const view = document.querySelector('.view.active');
+  if (!view) return;
+
+  document.body.classList.add('printing');
+  view.style.zoom = '';
+  view.style.width = '';
+
+  const MM = 96 / 25.4;                                  // 1mm が何px か
+  const availW = (PRINT_PAGE.w - PRINT_PAGE.margin * 2) * MM;
+  const availH = (PRINT_PAGE.h - PRINT_PAGE.margin * 2) * MM;
+
+  // 印刷時の幅に合わせてから測らないと、折り返しが変わって高さがずれる
+  view.style.width = availW + 'px';
+
+  const header = document.querySelector('header');
+  const headerH = header ? header.getBoundingClientRect().height : 0;
+
+  const contentW = Math.max(view.scrollWidth, 1);
+  const contentH = Math.max(view.scrollHeight, 1);
+
+  // 週表示は高さを詰めない。横幅だけ合わせ、縦は何ページになってもそのまま。
+  // 0.98 は、計算誤差で2ページ目が出るのを防ぐための余裕（月表示のみ）
+  const fitHeight = (calView === 'month');
+  const k = fitHeight
+    ? Math.min(1, availW / contentW, (availH - headerH) / contentH * 0.98)
+    : Math.min(1, availW / contentW);
+
+  if (k < 1) {
+    // transform だと縮小しても元の場所を取り続け、高さを固定すると下が切れてしまう。
+    // zoom なら組み直されるので、切れずに詰まる。
+    view.style.zoom = k;
+    view.style.width = (availW / k) + 'px';   // 縮小後に紙幅いっぱいになるようにする
+  } else {
+    view.style.width = '';
+  }
+  return k;
+}
+
+function clearPrintFit() {
+  const view = document.querySelector('.view.active');
+  if (view) {
+    view.style.zoom = '';
+    view.style.width = '';
+  }
+  document.body.classList.remove('printing');
+}
+
+function printOnePage() {
+  applyPrintFit();
+  window.print();
+}
+
+// ブラウザのメニューや Ctrl+P から印刷された場合にも効かせる
+window.addEventListener('beforeprint', () => {
+  if (!document.body.classList.contains('printing')) applyPrintFit();
+});
+window.addEventListener('afterprint', clearPrintFit);
+
+// ======= 休講日の設定 =======
+let clDate = null;
+
+function openClosedDayModal(dateISO) {
+  if (!gsiAccessToken) { requestEditAccess(() => openClosedDayModal(dateISO)); return; }
+  clDate = normalizeDateStr(dateISO);
+  const d = new Date(clDate + 'T00:00:00');
+  document.getElementById('cl-date-label').textContent =
+    `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日（${DAYS[d.getDay()]}）`;
+
+  const sel = document.getElementById('cl-studio');
+  sel.innerHTML = `<option value="">全拠点</option>`
+    + Object.entries(STUDIOS).map(([k, l]) => `<option value="${k}">${l}</option>`).join('');
+  sel.value = (currentStudio === 'online') ? '' : currentStudio;
+
+  const hourOpts = Array.from({ length: 18 }, (_, k) => String(k + 6).padStart(2, '0'));
+  const minOpts  = Array.from({ length: 12 }, (_, k) => String(k * 5).padStart(2, '0'));
+  const fill = (id, opts, val) => {
+    const el = document.getElementById(id);
+    el.innerHTML = opts.map(o => `<option value="${o}">${o}</option>`).join('');
+    el.value = val;
+  };
+  fill('cl-from-h', hourOpts, '17'); fill('cl-from-m', minOpts, '00');
+  fill('cl-to-h',   hourOpts, '23'); fill('cl-to-m',   minOpts, '00');
+
+  document.getElementById('cl-range-mode').value = 'all';
+  document.getElementById('cl-note').value = '';
+  clToggleRange();
+  renderClosedExisting();
+  document.getElementById('closed-day-overlay').style.display = 'flex';
+}
+
+function closeClosedDayModal() {
+  clDate = null;
+  document.getElementById('closed-day-overlay').style.display = 'none';
+}
+
+function clToggleRange() {
+  const isTime = document.getElementById('cl-range-mode').value === 'time';
+  document.getElementById('cl-time-row').style.display = isTime ? '' : 'none';
+}
+
+// この日にすでに入っている休講を一覧する
+function renderClosedExisting() {
+  const box = document.getElementById('cl-existing');
+  if (!box) return;
+  const items = closedDays
+    .map((cd, i) => ({ cd, i }))
+    .filter(({ cd }) => cd.date === clDate);
+  if (items.length === 0) {
+    box.innerHTML = `<div style="font-size:12px;color:#aaa;">この日はまだ休講になっていません。</div>`;
+    return;
+  }
+  box.innerHTML = `<div style="font-size:12px;color:#888;margin-bottom:8px;">この日の休講設定</div>`
+    + items.map(({ cd, i }) => `
+      <div style="display:flex;align-items:center;gap:8px;background:#f7f4ef;border-radius:5px;padding:9px 11px;margin-bottom:6px;">
+        <div style="flex:1;font-size:13px;color:#3A2E28;">
+          <strong>${cd.studio ? (STUDIOS[cd.studio] || '不明な拠点') : '全拠点'}</strong>
+          <span style="color:#8a7a68;margin-left:6px;">${closedRangeLabel(cd)}</span>
+          ${cd.note ? `<div style="font-size:11px;color:#8a7a68;margin-top:2px;">${escHtml(cd.note)}</div>` : ''}
+        </div>
+        <button class="btn btn-secondary" style="padding:4px 10px;font-size:12px;" onclick="clRemove(${i})">解除</button>
+      </div>`).join('');
+}
+
+async function clSave() {
+  const studio = document.getElementById('cl-studio').value;
+  let range = '終日';
+  if (document.getElementById('cl-range-mode').value === 'time') {
+    const from = document.getElementById('cl-from-h').value + ':' + document.getElementById('cl-from-m').value;
+    const to   = document.getElementById('cl-to-h').value   + ':' + document.getElementById('cl-to-m').value;
+    if (timeToMinutes(from) >= timeToMinutes(to)) {
+      alert('終了の時刻は、開始より後にしてください。');
+      return;
+    }
+    range = `${from}-${to}`;
+  }
+  const note = document.getElementById('cl-note').value.trim();
+
+  const dup = closedDays.some(cd => cd.date === clDate && cd.studio === studio && cd.range === range);
+  if (dup) { alert('同じ内容がすでに登録されています。'); return; }
+
+  closedDays.push({ date: clDate, studio, range, note });
+  if (await clApply()) closeClosedDayModal();
+}
+
+async function clRemove(idx) {
+  if (!closedDays[idx]) return;
+  if (!confirm('この休講を解除しますか？\n\nクラスの設定には影響しません。元どおり表示されるようになります。')) return;
+  const removed = closedDays.splice(idx, 1)[0];
+  if (!(await clApply())) { closedDays.splice(idx, 0, removed); return; }  // 保存できなければ戻す
+  if (clDate) renderClosedExisting();
+}
+
+// 保存して画面に反映する。保存できたら true。
+async function clApply() {
+  try {
+    await gsiSaveClosedDays();
+  } catch (e) {
+    return false;
+  }
+  renderSchedule();
+  renderMonthCal();
+  renderEventCards();
+  renderClosedDayAdmin();
+  return true;
+}
+
+// 管理画面「月ごとの情報」の休講日一覧
+function renderClosedDayAdmin() {
+  const box = document.getElementById('closed-day-list');
+  if (!box) return;
+  const items = closedDays
+    .map((cd, i) => ({ cd, i }))
+    .sort((a, b) => a.cd.date.localeCompare(b.cd.date));
+  if (items.length === 0) {
+    box.innerHTML = `<div style="font-size:13px;color:#999;padding:10px 0;">休講日はまだ登録されていません。</div>`;
+    return;
+  }
+  box.innerHTML = items.map(({ cd, i }) => {
+    const d = new Date(cd.date + 'T00:00:00');
+    const label = isNaN(d.getTime()) ? cd.date
+      : `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日（${DAYS[d.getDay()]}）`;
+    return `
+      <div style="display:flex;align-items:center;gap:10px;background:#f7f4ef;border-radius:5px;padding:10px 12px;margin-bottom:6px;">
+        <div style="flex:1;font-size:13px;color:#3A2E28;">
+          <strong>${label}</strong>
+          <span style="color:#8a7a68;margin-left:8px;">${cd.studio ? (STUDIOS[cd.studio] || '不明な拠点') : '全拠点'}・${closedRangeLabel(cd)}</span>
+          ${cd.note ? `<div style="font-size:11px;color:#8a7a68;margin-top:2px;">${escHtml(cd.note)}</div>` : ''}
+        </div>
+        <button class="btn btn-secondary" style="padding:4px 10px;font-size:12px;" onclick="clRemove(${i})">解除</button>
+      </div>`;
+  }).join('');
+}
+
+// ======= 変更範囲を選ぶダイアログ =======
+let scopePending = null;
+
+function openScopeDialog({ title, sub, thisLabel, allLabel, onChoose }) {
+  scopePending = onChoose;
+  document.getElementById('scope-title').textContent = title;
+  document.getElementById('scope-sub').textContent = sub;
+  document.getElementById('scope-this-label').textContent = thisLabel;
+  document.getElementById('scope-all-label').textContent = allLabel;
+  document.querySelector('input[name="scope-choice"][value="this"]').checked = true;
+  document.getElementById('scope-overlay').style.display = 'flex';
+}
+
+function scopeCancel() {
+  scopePending = null;
+  document.getElementById('scope-overlay').style.display = 'none';
+}
+
+function scopeOk() {
+  const scope = document.querySelector('input[name="scope-choice"]:checked').value;
+  const cb = scopePending;
+  scopePending = null;
+  document.getElementById('scope-overlay').style.display = 'none';
+  if (cb) cb(scope);
+}
+
+function addRow() {
+  classes.push({ studio:'yakuin', type:'normal', repeat:'weekly', nth:'', tags:'', day:1, date:'', startDate:'', endDate:'', start:'10:00', end:'11:00', name:'', teacher:'', note:'', color:'lavender', childcare:'', online:'' });
+  renderDataTable();
+}
+
+function addRowWithData(cls, i) {
+  const tbody = document.getElementById('data-table-body');
+  const tr = document.createElement('tr');
+  tr.dataset.index = i;
+
+  // 拠点
+  tr.appendChild(makeSelectCell(i, 'studio',
+    Object.entries(STUDIOS).map(([v,l]) => ({v,l})), cls.studio));
+
+  // 種別
+  tr.appendChild(makeSelectCell(i, 'type',
+    [{v:'normal',l:'通常'},{v:'event',l:'★ イベント'}],
+    cls.type || 'normal'));
+
+  // 繰り返し
+  tr.appendChild(makeSelectCell(i, 'repeat',
+    [{v:'weekly',l:'毎週'},{v:'biweekly',l:'隔週'},{v:'nth',l:'第N曜日'},{v:'once',l:'単発（日付指定）'}],
+    cls.repeat || 'weekly'));
+
+  // 第何週（第N曜日用）
+  const tdNth = document.createElement('td');
+  const inpNth = document.createElement('input');
+  inpNth.type = 'text';
+  inpNth.placeholder = '例:3';
+  inpNth.style.cssText = 'width:100%;padding:5px 7px;border:none;background:transparent;font-size:12px;';
+  inpNth.value = cls.nth || '';
+  inpNth.oninput = e => { classes[i].nth = e.target.value; };
+  tdNth.appendChild(inpNth);
+  tr.appendChild(tdNth);
+
+  // 曜日
+  tr.appendChild(makeSelectCell(i, 'day',
+    DAYS.map((l,v) => ({v:String(v),l})), String(cls.day)));
+
+  // 日付（単発の場合のみ使用）
+  const tdDate = document.createElement('td');
+  const inpDate = document.createElement('input');
+  inpDate.type = 'date';
+  inpDate.style.cssText = 'width:100%;padding:5px 7px;border:none;background:transparent;font-size:12px;';
+  inpDate.value = cls.date || '';
+  inpDate.oninput = e => { classes[i].date = e.target.value; };
+  tdDate.appendChild(inpDate);
+  tr.appendChild(tdDate);
+
+  // 開始日（毎週の場合、任意。この日から表示開始）
+  const tdStartDate = document.createElement('td');
+  const inpStartDate = document.createElement('input');
+  inpStartDate.type = 'date';
+  inpStartDate.style.cssText = 'width:100%;padding:5px 7px;border:none;background:transparent;font-size:12px;';
+  inpStartDate.value = cls.startDate || '';
+  inpStartDate.oninput = e => { classes[i].startDate = e.target.value; };
+  tdStartDate.appendChild(inpStartDate);
+  tr.appendChild(tdStartDate);
+
+  // 終了日（毎週の場合、任意。この日以降は表示しない）
+  const tdEndDate = document.createElement('td');
+  const inpEndDate = document.createElement('input');
+  inpEndDate.type = 'date';
+  inpEndDate.style.cssText = 'width:100%;padding:5px 7px;border:none;background:transparent;font-size:12px;';
+  inpEndDate.value = cls.endDate || '';
+  inpEndDate.oninput = e => { classes[i].endDate = e.target.value; };
+  tdEndDate.appendChild(inpEndDate);
+  tr.appendChild(tdEndDate);
+
+  // 開始・終了
+  tr.appendChild(makeTimeCell(i, 'start', cls.start));
+  tr.appendChild(makeTimeCell(i, 'end',   cls.end));
+
+  // テキスト
+  tr.appendChild(makeTextCell(i, 'name',    cls.name,    'クラス名'));
+  tr.appendChild(makeTextCell(i, 'teacher', cls.teacher, '講師名'));
+  tr.appendChild(makeTextCell(i, 'note',    cls.note,    '備考'));
+
+  // 託児
+  tr.appendChild(makeSelectCell(i, 'childcare',
+    [{v:'ok',l:'🍼 あり'},{v:'no',l:'なし'},{v:'',l:'－（未設定）'}],
+    cls.childcare || ''));
+
+  // オンライン配信
+  tr.appendChild(makeSelectCell(i, 'online',
+    [{v:'yes',l:'📷 あり'},{v:'',l:'なし'}],
+    cls.online || ''));
+
+  // 色
+  const tdColor = document.createElement('td');
+  const colSel = document.createElement('select');
+  colSel.style.cssText = 'width:100%;padding:5px 7px;border:none;background:transparent;font-size:12px;';
+  const curColor = normalizeColor(cls.color);
+  Object.entries(COLORS).forEach(([k,v]) => {
+    const opt = document.createElement('option');
+    opt.value = k;
+    opt.textContent = v.label;
+    opt.style.background = v.bg;
+    if (k === curColor) opt.selected = true;
+    colSel.appendChild(opt);
+  });
+  colSel.onchange = e => { classes[i].color = e.target.value; };
+  tdColor.appendChild(colSel);
+  tr.appendChild(tdColor);
+
+  // タグ（NEW / おすすめ！/ 人気！）
+  const tdTags = document.createElement('td');
+  tdTags.style.cssText = 'white-space:nowrap;font-size:11px;';
+  const curTags = String(cls.tags || '').split(',').map(t => t.trim()).filter(Boolean);
+  Object.entries(TAGS).forEach(([key, info]) => {
+    const lb = document.createElement('label');
+    lb.style.cssText = 'display:inline-flex;align-items:center;gap:2px;margin-right:6px;cursor:pointer;';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = curTags.includes(key);
+    cb.onchange = () => {
+      const set = new Set(String(classes[i].tags || '').split(',').map(t => t.trim()).filter(Boolean));
+      if (cb.checked) set.add(key); else set.delete(key);
+      classes[i].tags = Array.from(set).join(',');
+    };
+    lb.appendChild(cb);
+    lb.appendChild(document.createTextNode(info.label));
+    tdTags.appendChild(lb);
+  });
+  tr.appendChild(tdTags);
+
+  // 削除
+  const tdDel = document.createElement('td');
+  tdDel.style.textAlign = 'center';
+  const btnDel = document.createElement('button');
+  btnDel.className = 'btn btn-danger';
+  btnDel.textContent = '削除';
+  btnDel.onclick = () => { classes.splice(i, 1); renderDataTable(); };
+  tdDel.appendChild(btnDel);
+  tr.appendChild(tdDel);
+
+  tbody.appendChild(tr);
+}
+
+function makeSelectCell(i, field, options, val) {
+  const td = document.createElement('td');
+  const sel = document.createElement('select');
+  sel.style.cssText = 'width:100%;padding:5px 7px;border:none;background:transparent;font-size:12px;';
+  options.forEach(({v,l}) => {
+    const opt = document.createElement('option');
+    opt.value = v;
+    opt.textContent = l;
+    if (String(v) === String(val)) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  sel.onchange = e => {
+    classes[i][field] = field === 'day' ? Number(e.target.value) : e.target.value;
+  };
+  td.appendChild(sel);
+  return td;
+}
+
+function makeTimeCell(i, field, val) {
+  const td = document.createElement('td');
+  td.style.cssText = 'white-space:nowrap;min-width:104px;';
+  const [curH, curM] = String(val || '10:00').split(':');
+
+  const selH = document.createElement('select');
+  const selM = document.createElement('select');
+  const styleCss = 'width:44px;padding:5px 2px;border:none;background:transparent;font-size:12px;';
+  selH.style.cssText = styleCss;
+  selM.style.cssText = styleCss;
+
+  for (let h = 6; h <= 23; h++) {
+    const hh = String(h).padStart(2, '0');
+    const opt = document.createElement('option');
+    opt.value = hh; opt.textContent = hh;
+    if (hh === curH) opt.selected = true;
+    selH.appendChild(opt);
+  }
+  for (let m = 0; m < 60; m += 5) {
+    const mm = String(m).padStart(2, '0');
+    const opt = document.createElement('option');
+    opt.value = mm; opt.textContent = mm;
+    if (mm === curM) opt.selected = true;
+    selM.appendChild(opt);
+  }
+
+  const apply = () => { classes[i][field] = `${selH.value}:${selM.value}`; };
+  selH.onchange = apply;
+  selM.onchange = apply;
+
+  td.appendChild(selH);
+  td.appendChild(document.createTextNode(':'));
+  td.appendChild(selM);
+  return td;
+}
+
+function makeTextCell(i, field, val, placeholder) {
+  const td = document.createElement('td');
+  const inp = document.createElement('input');
+  inp.type = 'text';
+  inp.value = val || '';
+  inp.placeholder = placeholder;
+  inp.oninput = e => { classes[i][field] = e.target.value; };
+  td.appendChild(inp);
+  return td;
+}
+
+// ======= 月表示更新 =======
+// 「対象月」に紐づくラベル・お知らせ・イベントだけを更新（カレンダー本体には触れない）
+function refreshMonthDisplay(y, m) { // m は 0始まり(0=1月)
+  const ym = `${y}-${String(m + 1).padStart(2, '0')}`;
+  const tm = document.getElementById('target-month');
+  if (tm) tm.value = ym;
+  document.getElementById('display-month').textContent = `${y}年${String(m + 1).padStart(2, '0')}月`;
+  refreshNoticeDataForCurrentMonth();
+  renderNotice();
+  renderEventCards();
+  if (document.getElementById('view-data').classList.contains('active')) {
+    renderNoticeForm();
+    renderEventDetailForm();
+  }
+}
+
+function firstWeekMondayOfMonth(y, m) {
+  const first = new Date(y, m, 1);
+  first.setHours(0, 0, 0, 0);
+  first.setDate(first.getDate() - ((first.getDay() + 6) % 7));
+  return first;
+}
+
+// 「📅 対象月の設定」欄が変更された時：ラベル/お知らせ/イベントに加え、
+// カレンダー本体（週表示・月表示）もその月に合わせてジャンプする
+function updateMonth() {
+  const val = document.getElementById('target-month').value;
+  if (!val) return;
+  const [yStr, moStr] = val.split('-');
+  const y = Number(yStr), m = Number(moStr) - 1;
+  refreshMonthDisplay(y, m);
+  if (currentWeekStart.getFullYear() !== y || currentWeekStart.getMonth() !== m) {
+    currentWeekStart = firstWeekMondayOfMonth(y, m);
+  }
+  if (currentMonthYear.y !== y || currentMonthYear.m !== m) {
+    currentMonthYear = { y, m };
+  }
+  renderSchedule();
+  renderMonthCal();
+}
+
+// ======= 保存・更新 =======
+async function saveAndShow() {
+  // 画面に出てこない行が混ざっていたら、保存する前に知らせる
+  const broken = [];
+  classes.forEach((c, i) => {
+    const why = whyClassWouldNotShow(c);
+    if (why) broken.push(`${i + 1}行目「${c.name || '(クラス名なし)'}」`);
+  });
+  if (broken.length) {
+    const ok = confirm(
+      '次の行は、保存してもスケジュールに表示されません。\n'
+      + '（単発なのに日付がない／第◯曜日なのに週の指定がない、など）\n\n'
+      + broken.join('\n')
+      + '\n\nこのまま保存しますか？\n「キャンセル」を押すと、入力画面に戻って直せます。');
+    if (!ok) return;
+  }
+  await saveData();
+  renderSchedule();
+  switchMode('view-schedule');
+}
+
+// ======= CSV =======
+function exportCSV() {
+  const header = '拠点,種別,曜日番号,開始時間,終了時間,クラス名,講師名,備考,託児,配信,色,繰り返し,日付,開始日,終了日,第何週,タグ,除外日\n';
+  const rows = classes.map(c =>
+    [c.studio, c.type||'normal', c.day, c.start, c.end,
+     `"${c.name}"`, `"${c.teacher}"`, `"${c.note}"`, c.childcare||'', c.online||'', c.color,
+     c.repeat||'weekly', c.date||'', c.startDate||'', c.endDate||'', c.nth||'', c.tags||'', `"${c.exceptions||''}"`].join(',')
+  ).join('\n');
+  const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'grace_schedule.csv'; a.click();
+}
+
+function importCSVClick() {
+  document.getElementById('csv-file').click();
+}
+
+// CSVの1行を正しく分解する（空欄フィールドが詰まってしまうバグを修正）
+function parseCsvLine(line) {
+  const result = [];
+  let cur = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (line[i + 1] === '"') { cur += '"'; i++; }
+        else { inQuotes = false; }
+      } else {
+        cur += ch;
+      }
+    } else {
+      if (ch === '"') { inQuotes = true; }
+      else if (ch === ',') { result.push(cur.trim()); cur = ''; }
+      else { cur += ch; }
+    }
+  }
+  result.push(cur.trim());
+  return result;
+}
+
+function importCSV(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const lines = e.target.result.replace(/^\uFEFF/, '').split('\n').slice(1);
+    const imported = [];
+    lines.forEach(line => {
+      if (!line.trim()) return;
+      const clean = parseCsvLine(line);
+      if (clean.length >= 8) {
+        imported.push({
+          studio:    clean[0],
+          type:      clean[1] || 'normal',
+          day:       Number(clean[2]),
+          start:     clean[3],
+          end:       clean[4],
+          name:      clean[5],
+          teacher:   clean[6],
+          note:      clean[7],
+          childcare: clean[8] || '',
+          online:    clean[9] || '',
+          color:     normalizeColor(clean[10] || 'lavender'),
+          repeat:    clean[11] || 'weekly',
+          nth:       clean[15] || '',
+          tags:      clean[16] || '',
+          exceptions: clean[17] || '',
+          date:      clean[12] || '',
+          startDate: clean[13] || '',
+          endDate:   clean[14] || '',
+        });
+      }
+    });
+    if (imported.length > 0) {
+      const doReplace = confirm(
+        `${imported.length}件を読み込みました。\n\n` +
+        `「OK」＝ 既存のデータに追加する（他拠点・他の授業はそのまま残ります）\n` +
+        `「キャンセル」＝ 全データを今回の内容で置き換える（他拠点のデータも消えます・通常は使いません）`
+      );
+      if (doReplace) {
+        classes = classes.concat(imported);
+      } else {
+        classes = imported;
+      }
+      saveData();
+      renderDataTable();
+      alert(`反映してスプレッドシートに保存しました。（現在の合計：${classes.length}件）`);
+    }
+  };
+  reader.readAsText(file, 'utf-8');
+  event.target.value = '';
+}
+
+// ======= タブ切替 =======
+function switchMode(id) {
+  if (id === 'view-data' && !gsiAccessToken) {
+    requestEditAccess(() => switchMode('view-data'));
+    return;
+  }
+  document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  document.querySelectorAll('.mode-bar button').forEach((b, i) => {
+    b.classList.toggle('active', (i === 0 && id === 'view-schedule') || (i === 1 && id === 'view-data'));
+  });
+  if (id === 'view-data') { renderDataTable(); renderClassDescForm(); renderNoticeForm(); renderEventDetailForm(); renderClosedDayAdmin(); }
+}
+
+// ======= 管理メニューの切り替え =======
+function switchDataSection(name) {
+  ['class', 'month', 'master'].forEach(k => {
+    const sec = document.getElementById('dsec-' + k);
+    const btn = document.getElementById('dsub-' + k);
+    if (sec) sec.style.display = (k === name) ? '' : 'none';
+    if (btn) btn.classList.toggle('active', k === name);
+  });
+  // 表示するタイミングで中身を描き直す
+  if (name === 'class')  renderDataTable();
+  if (name === 'month')  { renderNoticeForm(); renderEventDetailForm(); }
+  if (name === 'master') renderClassDescForm();
+}
+
+// URLの ?studio= で使う名前。間違えやすいので、別の綴りも受け付ける。
+const STUDIO_SLUGS = {
+  yakuin: 'yakuin', 'yakuin-studio': 'yakuin', '薬院': 'yakuin',
+  hirao: 'hirao', '平尾': 'hirao',
+  hirao2: 'hirao2', axiom: 'hirao2', akushiomu: 'hirao2',
+  'hirao-axiom': 'hirao2', 'hirao2-axiom': 'hirao2', 'アクシオム': 'hirao2', '平尾2': 'hirao2',
+  takamiya: 'takamiya', '高宮': 'takamiya',
+  online: 'online', 'オンライン': 'online', haishin: 'online',
+};
+
+// URLに出すときの綴り（hirao2 より axiom のほうが分かりやすいので）
+function studioSlug(key) { return key === 'hirao2' ? 'axiom' : key; }
+
+function studioFromUrl() {
+  const raw = (new URLSearchParams(location.search).get('studio') || '').trim();
+  if (!raw) return null;
+  return STUDIO_SLUGS[raw.toLowerCase()] || STUDIO_SLUGS[raw] || null;
+}
+
+function switchStudio(studio, opts) {
+  if (!STUDIOS[studio] && studio !== 'online') return;
+  currentStudio = studio;
+  document.querySelectorAll('.studio-tabs button').forEach(b => {
+    b.classList.toggle('active', b.dataset.studio === studio);
+  });
+  // いま見ている店舗がアドレス欄に出るようにする。そのままコピーして配れる。
+  if (!(opts && opts.silent)) {
+    const url = new URL(location.href);
+    url.searchParams.set('studio', studioSlug(studio));
+    history.replaceState(null, '', url);
+  }
+  if (calView === 'week') renderSchedule();
+  else renderMonthCal();
+}
+
+// ======= お知らせ描画 =======
+function renderNotice() {
+  const area = document.getElementById('notice-area');
+  if (!noticeData) { area.innerHTML = ''; return; }
+
+  const m = document.getElementById('target-month').value || '2025-06';
+  const [y, mo] = m.split('-');
+  const monthLabel = `${y}年${mo}月のスケジュール`;
+
+  const qrJobs = [];
+  let programsHTML = '';
+  (noticeData.programs || []).forEach((p, idx) => {
+    const nameClass = p.nameColor === 'pink' ? 'prog-name pink' : 'prog-name';
+    const qrUrl = (p.qrUrl || '').trim();
+    let qrCell = '';
+    if (qrUrl) {
+      const boxId = `prog-qr-${idx}`;
+      qrJobs.push({ boxId, url: qrUrl });
+      qrCell = `<div class="notice-program-qr"><div id="${boxId}"></div></div>`;
+    }
+    programsHTML += `
+      <div class="notice-program-row">
+        <div class="notice-program-label">
+          <div class="prog-tag">${p.tag || ''}</div>
+          <div class="${nameClass}">${p.name || ''}</div>
+        </div>
+        <div class="notice-program-desc">${p.desc || ''}</div>
+        ${qrCell}
+      </div>`;
+  });
+
+  area.innerHTML = `
+    <div class="notice-month-title">${monthLabel}</div>
+    ${(noticeData.catch || noticeData.closed || programsHTML) ? `
+    <div class="notice-board">
+      <div class="notice-board-title">${mo}月のスケジュール</div>
+      ${noticeData.catch ? `<div class="notice-catch">${noticeData.catch}</div>` : ''}
+      ${programsHTML ? `<div class="notice-programs">${programsHTML}</div>` : ''}
+      ${noticeData.closed ? `<div class="notice-closed">【店休日】${noticeData.closed}</div>` : ''}
+    </div>` : ''}
+  `;
+
+  qrJobs.forEach(job => drawQRInto(job.boxId, job.url));
+}
+
+// 指定した要素にQRコードを描画する
+function drawQRInto(boxId, url) {
+  const box = document.getElementById(boxId);
+  if (!box) return;
+  if (typeof QRCode === 'undefined') {
+    // ライブラリ未読み込みのときは少し待って再試行
+    setTimeout(() => drawQRInto(boxId, url), 300);
+    return;
+  }
+  box.innerHTML = '';
+  try {
+    new QRCode(box, {
+      text: url,
+      width: 86,
+      height: 86,
+      colorDark: '#3a2878',
+      colorLight: '#ffffff',
+      correctLevel: QRCode.CorrectLevel.M,
+    });
+  } catch (e) {
+    console.error('QRコードの生成に失敗しました', e);
+  }
+}
+
+// ======= お知らせ入力フォーム =======
+function renderNoticeForm() {
+  const m = getCurrentTargetMonth();
+  const banner = document.getElementById('notice-editing-month-label');
+  if (banner) {
+    if (m) {
+      const [y, mo] = m.split('-');
+      banner.textContent = `${y}年${mo}月`;
+    } else {
+      banner.textContent = '(未設定)';
+    }
+  }
+  document.getElementById('ni-catch').value  = noticeData.catch  || '';
+  document.getElementById('ni-closed').value = noticeData.closed || '';
+  const container = document.getElementById('program-blocks');
+  container.innerHTML = '';
+  if ((noticeData.programs || []).length > 1) {
+    const bar = document.createElement('div');
+    bar.className = 'blk-toolbar';
+    bar.innerHTML = `
+      <button type="button" onclick="setAllProgramBlocks(true)">すべて開く</button>
+      <button type="button" onclick="setAllProgramBlocks(false)">すべて閉じる</button>`;
+    container.appendChild(bar);
+  }
+  (noticeData.programs || []).forEach((p, i) => renderProgramBlock(p, i));
+}
+
+function renderProgramBlock(p, i) {
+  const container = document.getElementById('program-blocks');
+  const div = document.createElement('div');
+  div.className = 'program-input-block';
+  div.dataset.index = i;
+  const isOpen = openProgramBlocks.has(i);
+  const summary = (p.name || p.tag || '').trim();
+  div.innerHTML = `
+    <div class="prog-num blk-head" onclick="toggleProgramBlock(${i})">
+      <span class="blk-arrow" id="prog-arrow-${i}">${isOpen ? '▼' : '▶'}</span>
+      <span>プログラム ${i + 1}</span>
+      <span class="blk-summary ${summary ? '' : 'empty'}">${summary ? escHtml(summary) : '（未入力）'}</span>
+    </div>
+    <button class="prog-block-del" onclick="deleteProgramBlock(${i})">削除</button>
+    <div class="blk-body" id="prog-body-${i}" style="${isOpen ? '' : 'display:none'}">
+    <div class="notice-input-row" style="margin-bottom:8px;">
+      <label>タグ（小見出し）</label>
+      <input type="text" value="${p.tag||''}" placeholder="例：【今日の私の香りを纏う】" oninput="noticeData.programs[${i}].tag=this.value">
+    </div>
+    <div class="notice-input-row" style="margin-bottom:8px;">
+      <label>クラス名</label>
+      <input type="text" value="${p.name||''}" placeholder="例：チョイスアロマヨガ" oninput="noticeData.programs[${i}].name=this.value">
+    </div>
+    <div class="notice-input-row" style="margin-bottom:8px;">
+      <label>名前の色</label>
+      <select onchange="noticeData.programs[${i}].nameColor=this.value" style="padding:6px 10px;border:1px solid var(--border);border-radius:4px;font-size:12px;">
+        <option value="purple" ${p.nameColor==='purple'?'selected':''}>パープル（通常）</option>
+        <option value="pink"   ${p.nameColor==='pink'  ?'selected':''}>ピンク</option>
+      </select>
+    </div>
+    <div class="notice-input-row" style="margin-bottom:8px;">
+      <label>説明文<br><span style="font-size:10px;color:#aaa">&lt;b&gt;太字&lt;/b&gt; 使用可</span></label>
+      <textarea oninput="noticeData.programs[${i}].desc=this.value">${p.desc||''}</textarea>
+    </div>
+    <div class="notice-input-row">
+      <label>QRのリンク先<br><span style="font-size:10px;color:#aaa">空欄ならQRなし</span></label>
+      <input type="text" value="${p.qrUrl||''}" placeholder="例：https://studio-grace.flsn.jp/sys/" oninput="noticeData.programs[${i}].qrUrl=this.value">
+    </div>
+    </div>
+  `;
+  container.appendChild(div);
+}
+
+// 見出しをクリックした時だけ開閉する（入力中の内容が消えないよう、再描画はしない）
+function toggleProgramBlock(i) {
+  const body  = document.getElementById(`prog-body-${i}`);
+  const arrow = document.getElementById(`prog-arrow-${i}`);
+  if (!body) return;
+  const nowOpen = body.style.display === 'none';
+  body.style.display = nowOpen ? '' : 'none';
+  if (arrow) arrow.textContent = nowOpen ? '▼' : '▶';
+  if (nowOpen) openProgramBlocks.add(i); else openProgramBlocks.delete(i);
+}
+
+function setAllProgramBlocks(open) {
+  (noticeData.programs || []).forEach((p, i) => {
+    const body = document.getElementById(`prog-body-${i}`);
+    if (!body) return;
+    const isOpen = body.style.display !== 'none';
+    if (isOpen !== open) toggleProgramBlock(i);
+  });
+}
+
+function addProgramBlock() {
+  noticeData.programs.push({ tag:'', name:'', nameColor:'purple', desc:'', qrUrl:'' });
+  openProgramBlocks.add(noticeData.programs.length - 1);  // 追加した分だけ開いた状態にする
+  renderNoticeForm();
+}
+
+function deleteProgramBlock(i) {
+  noticeData.programs.splice(i, 1);
+  openProgramBlocks.clear();   // 番号がずれるので、いったん全部閉じる
+  renderNoticeForm();
+}
+
+async function saveNoticeAndShow() {
+  const m = getCurrentTargetMonth();
+  noticeData.catch  = document.getElementById('ni-catch').value;
+  noticeData.closed = document.getElementById('ni-closed').value;
+
+  // noticeByMonth: 現在の対象月の分を置き換え（なければ追加）
+  const idx = noticeByMonth.findIndex(n => n.month === m);
+  const entry = { month: m, catch: noticeData.catch, closed: noticeData.closed };
+  if (idx >= 0) noticeByMonth[idx] = entry; else noticeByMonth.push(entry);
+
+  // programsByMonth: 現在の対象月の分を今の内容で置き換え
+  programsByMonth = programsByMonth.filter(p => p.month !== m)
+    .concat((noticeData.programs || []).map(p => ({ month: m, ...p })));
+
+  await saveNotice();
+  renderNotice();
+  await saveAndShow();
+}
+
+// ======= イベント詳細 =======
+let eventDetails = [];
+
+// データはGoogleスプレッドシートに保存されます（gsiSaveEvents / gsiLoadAll 参照）
+function saveEventDetails() { return gsiSaveEvents(); }
+
+function getSampleEventDetails() {
+  return [
+    {
+      date: '2026-06-01',
+      time: '19:00',
+      studio: '平尾',
+      teacher: 'yurika',
+      name: '眼精疲労リセット\n小顔フェイシャルアロマヨガ',
+      desc: 'スマホやPCによる目の疲れや肩のこり。実はその疲労は、"顔のむくみ"や"たるみ感"にも繋がっています。アロマと呼吸を使いながら、目元と脳の緊張を解放していきます。',
+      photo: '',
+      childcare: 'ok',
+      online: 'yes',
+    },
+    {
+      date: '2026-06-07',
+      time: '07:45',
+      studio: '高宮',
+      teacher: 'rika',
+      name: '梅雨の身体を整えるシャウチャヨガ60',
+      desc: '梅雨の重だるさを、呼吸とシンギングボウルで洗い流す特別な体験。終わった後は「心身の整った感」を感じられます。',
+      photo: '',
+      childcare: '',
+      online: '',
+    },
+  ];
+}
+
+function renderEventCards() {
+  const section = document.getElementById('event-pickup-section');
+  const wrap = document.getElementById('event-cards-wrap');
+
+  // 週表示・月表示にかかわらず、今日以降のイベントをすべて日付順に表示する
+  const todayISO = fmtISO(new Date());
+  const monthEvents = (eventDetails || [])
+    .filter(ev => ev.date && ev.date >= todayISO)
+    // 終日休講の日のイベントは出さない（拠点名が読めないものは全拠点休講のときだけ外す）
+    .filter(ev => {
+      const key = STUDIO_JA_REV[String(ev.studio || '').trim()] || '';
+      return !closedDays.some(cd =>
+        cd.date === ev.date && !parseClosedRange(cd.range) && (!cd.studio || cd.studio === key));
+    })
+    .sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+
+  if (monthEvents.length === 0) {
+    section.style.display = 'none';
+    return;
+  }
+  section.style.display = 'block';
+  wrap.innerHTML = '';
+
+  monthEvents.forEach(ev => {
+    const dateStr = ev.date ? formatEventDate(ev.date) : '';
+    const timeStr = ev.time || '';
+    const headerSub = [dateStr, timeStr, ev.studio ? `@ ${ev.studio}` : ''].filter(Boolean).join('　');
+
+    const childcareHTML = ev.childcare === 'ok' ? `<span class="childcare-badge childcare-ok">🍼 託児</span>` : '';
+    const onlineHTML    = ev.online === 'yes'   ? `<span class="online-badge">📷 配信</span>` : '';
+
+    const photoHTML = ev.photo
+      ? `<img class="event-card-photo" src="${ev.photo}" alt="${ev.name}" onerror="this.style.display='none'">`
+      : `<div class="event-card-photo-placeholder">🧘</div>`;
+
+    const card = document.createElement('div');
+    card.className = 'event-card';
+    card.innerHTML = `
+      <div class="event-card-header">
+        <div class="event-card-date">${headerSub}</div>
+      </div>
+      ${photoHTML}
+      <div class="event-card-body">
+        <div class="event-card-teacher">${ev.teacher || ''}</div>
+        <div class="event-card-name">${(ev.name || '').replace(/\n/g,'<br>')}</div>
+        ${ev.desc ? `<div class="event-card-desc">${ev.desc}</div>` : ''}
+        <div class="event-card-badges">${childcareHTML}${onlineHTML}</div>
+      </div>
+    `;
+    wrap.appendChild(card);
+  });
+}
+
+function formatEventDate(dateStr) {
+  if (!dateStr) return '';
+  const d = new Date(dateStr + 'T00:00:00');
+  const dayNames = ['日','月','火','水','木','金','土'];
+  return `${d.getMonth()+1}/${d.getDate()}（${dayNames[d.getDay()]}）`;
+}
+
+function renderEventDetailForm() {
+  const container = document.getElementById('event-detail-blocks');
+  container.innerHTML = '';
+  const targetMonth = getCurrentTargetMonth();
+  const visible = eventDetails
+    .map((ev, i) => ({ ev, i }))
+    .filter(({ ev }) => {
+      // 対象月のイベントだけを表示する（日付未入力のものは常に表示）
+      const evMonth = (ev.date || '').slice(0, 7);
+      return !ev.date || evMonth === targetMonth;
+    });
+  if (visible.length > 1) {
+    const bar = document.createElement('div');
+    bar.className = 'blk-toolbar';
+    bar.innerHTML = `
+      <button type="button" onclick="setAllEventBlocks(true)">すべて開く</button>
+      <button type="button" onclick="setAllEventBlocks(false)">すべて閉じる</button>`;
+    container.appendChild(bar);
+  }
+  let shown = 0;
+  visible.forEach(({ ev, i }) => {
+    shown++;
+    renderEventDetailBlock(ev, i, shown);
+  });
+  if (shown === 0) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'padding:14px;color:#999;font-size:13px;';
+    empty.textContent = 'この月のイベントはまだ登録されていません。「＋ イベント詳細を追加」から追加できます。';
+    container.appendChild(empty);
+  }
+}
+
+function renderEventDetailBlock(ev, i, displayNo) {
+  const container = document.getElementById('event-detail-blocks');
+  const div = document.createElement('div');
+  div.className = 'event-detail-block';
+  const previewStyle = ev.photo ? 'display:block' : 'display:none';
+  const isOpen = openEventBlocks.has(i);
+  const summaryParts = [];
+  if (ev.date) summaryParts.push(ev.date.replace(/^\d{4}-/, '').replace('-', '/'));
+  if (ev.name) summaryParts.push(String(ev.name).replace(/\n/g, ' '));
+  const summary = summaryParts.join('　');
+
+  div.innerHTML = `
+    <div class="ed-num blk-head" onclick="toggleEventBlock(${i})">
+      <span class="blk-arrow" id="ed-arrow-${i}">${isOpen ? '▼' : '▶'}</span>
+      <span>★ イベント ${displayNo || (i + 1)}</span>
+      <span class="blk-summary ${summary ? '' : 'empty'}">${summary ? escHtml(summary) : '（未入力）'}</span>
+    </div>
+    <button class="ed-del" onclick="deleteEventDetail(${i})">削除</button>
+    <div class="blk-body" id="ed-body-${i}" style="${isOpen ? '' : 'display:none'}">
+    <div class="ed-grid">
+      <div class="ed-field">
+        <label>日付</label>
+        <input type="date" value="${ev.date||''}" onchange="eventDetails[${i}].date=this.value;updateEventCard(${i});renderEventDetailForm()">
+      </div>
+      <div class="ed-field">
+        <label>時間</label>
+        <input type="time" value="${ev.time||''}" oninput="eventDetails[${i}].time=this.value;updateEventCard(${i})">
+      </div>
+      <div class="ed-field">
+        <label>拠点名（表示用）</label>
+        <input type="text" value="${ev.studio||''}" placeholder="例：平尾" oninput="eventDetails[${i}].studio=this.value;updateEventCard(${i})">
+      </div>
+      <div class="ed-field">
+        <label>講師名</label>
+        <input type="text" value="${ev.teacher||''}" placeholder="例：yurika" oninput="eventDetails[${i}].teacher=this.value;updateEventCard(${i})">
+      </div>
+      <div class="ed-field full">
+        <label>クラス名</label>
+        <input type="text" value="${(ev.name||'').replace(/\n/g,' ')}" placeholder="例：眼精疲労リセット 小顔フェイシャルアロマヨガ" oninput="eventDetails[${i}].name=this.value;updateEventCard(${i})">
+      </div>
+      <div class="ed-field full">
+        <label>説明文</label>
+        <textarea oninput="eventDetails[${i}].desc=this.value;updateEventCard(${i})">${ev.desc||''}</textarea>
+      </div>
+      <div class="ed-field full">
+        <label>講師写真（画像URL、または下のボタンでファイル読み込み）</label>
+        <div class="ed-photo-row">
+          <div class="ed-photo-placeholder" id="ed-ph-${i}">👤</div>
+          <img id="ed-preview-${i}" class="ed-photo-preview ${ev.photo?'show':''}" src="${ev.photo||''}" style="${previewStyle}">
+          <div style="display:flex;flex-direction:column;gap:6px;flex:1">
+            <input type="text" value="${ev.photo||''}" placeholder="https://..." id="ed-url-${i}"
+              oninput="eventDetails[${i}].photo=this.value;refreshPhotoPreview(${i})">
+            <label style="cursor:pointer;display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#3a2878;">
+              <input type="file" accept="image/*" style="display:none" onchange="loadPhotoFile(event,${i})">
+              📂 ファイルから読み込む
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="ed-field">
+        <label>託児</label>
+        <select onchange="eventDetails[${i}].childcare=this.value">
+          <option value="" ${!ev.childcare?'selected':''}>－</option>
+          <option value="ok" ${ev.childcare==='ok'?'selected':''}>🍼 あり</option>
+          <option value="no" ${ev.childcare==='no'?'selected':''}>なし</option>
+        </select>
+      </div>
+      <div class="ed-field">
+        <label>オンライン配信</label>
+        <select onchange="eventDetails[${i}].online=this.value">
+          <option value="" ${!ev.online?'selected':''}>なし</option>
+          <option value="yes" ${ev.online==='yes'?'selected':''}>📷 あり</option>
+        </select>
+      </div>
+    </div>
+    </div>
+  `;
+  container.appendChild(div);
+
+  // selectのstyleを適用
+  div.querySelectorAll('select').forEach(s => {
+    s.style.cssText = 'padding:7px 10px;border:1px solid var(--border);border-radius:4px;font-size:13px;font-family:Noto Sans JP,sans-serif;width:100%;';
+  });
+}
+
+// 見出しをクリックした時だけ開閉する（入力中の内容が消えないよう、再描画はしない）
+function toggleEventBlock(i) {
+  const body  = document.getElementById(`ed-body-${i}`);
+  const arrow = document.getElementById(`ed-arrow-${i}`);
+  if (!body) return;
+  const nowOpen = body.style.display === 'none';
+  body.style.display = nowOpen ? '' : 'none';
+  if (arrow) arrow.textContent = nowOpen ? '▼' : '▶';
+  if (nowOpen) openEventBlocks.add(i); else openEventBlocks.delete(i);
+}
+
+function setAllEventBlocks(open) {
+  eventDetails.forEach((ev, i) => {
+    const body = document.getElementById(`ed-body-${i}`);
+    if (!body) return;
+    const isOpen = body.style.display !== 'none';
+    if (isOpen !== open) toggleEventBlock(i);
+  });
+}
+
+function updateEventCard(i) { /* リアルタイム更新は保存時に */ }
+
+function refreshPhotoPreview(i) {
+  const url = document.getElementById(`ed-url-${i}`)?.value || '';
+  eventDetails[i].photo = url;
+  const preview = document.getElementById(`ed-preview-${i}`);
+  const placeholder = document.getElementById(`ed-ph-${i}`);
+  if (preview) {
+    if (url) { preview.src = url; preview.style.display = 'block'; if(placeholder) placeholder.style.display='none'; }
+    else { preview.style.display = 'none'; if(placeholder) placeholder.style.display='flex'; }
+  }
+}
+
+// 読み込んだ画像を縮小して、スプレッドシートに収まるサイズのデータに変換する
+function compressImageToDataURL(file, maxChars) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('画像を読み込めませんでした。'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('画像の形式に対応していません。'));
+      img.onload = () => {
+        let maxW = 480;        // カード表示は220px幅なので、この程度で十分きれいに見える
+        let quality = 0.80;
+        let out = '';
+        for (let i = 0; i < 10; i++) {
+          const scale = Math.min(1, maxW / img.width);
+          const w = Math.max(1, Math.round(img.width * scale));
+          const h = Math.max(1, Math.round(img.height * scale));
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';     // 透過部分は白で塗る
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          out = canvas.toDataURL('image/jpeg', quality);
+          if (out.length <= maxChars) { resolve(out); return; }
+          if (quality > 0.5) quality -= 0.10;
+          else maxW = Math.round(maxW * 0.75);
+        }
+        reject(new Error('画像を十分に小さくできませんでした。'));
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+async function loadPhotoFile(event, i) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const urlInput = document.getElementById(`ed-url-${i}`);
+  if (urlInput) urlInput.value = '（画像を読み込み中…）';
+  try {
+    const dataUrl = await compressImageToDataURL(file, SHEET_CELL_MAX);
+    eventDetails[i].photo = dataUrl;
+    if (urlInput) urlInput.value = '（ファイル読み込み済み）';
+    const preview = document.getElementById(`ed-preview-${i}`);
+    const placeholder = document.getElementById(`ed-ph-${i}`);
+    if (preview) {
+      preview.src = dataUrl;
+      preview.style.display = 'block';
+      if (placeholder) placeholder.style.display = 'none';
+    }
+  } catch (e) {
+    console.error(e);
+    if (urlInput) urlInput.value = eventDetails[i].photo || '';
+    alert('この画像は読み込めませんでした。\n\n' + (e.message || '') +
+          '\n別の画像を選ぶか、画像URLを貼り付けてご利用ください。');
+  } finally {
+    event.target.value = '';
+  }
+}
+
+function addEventDetailBlock() {
+  // 追加したイベントは、いま編集中の対象月の1日を初期値にする
+  const m = getCurrentTargetMonth();
+  const defaultDate = m ? `${m}-01` : '';
+  eventDetails.push({ date:defaultDate, time:'', studio:'', teacher:'', name:'', desc:'', photo:'', childcare:'', online:'' });
+  openEventBlocks.add(eventDetails.length - 1);  // 追加した分だけ開いた状態にする
+  renderEventDetailForm();
+}
+
+function deleteEventDetail(i) {
+  eventDetails.splice(i, 1);
+  openEventBlocks.clear();   // 番号がずれるので、いったん全部閉じる
+  renderEventDetailForm();
+}
+
+async function saveEventDetailsAndShow() {
+  await saveEventDetails();
+  renderEventCards();
+  switchMode('view-schedule');
+}
+
+// ======= 初期化 =======
+// 一般公開：ログイン不要でスケジュールを読み込む。編集は各操作時にログインを要求する。
+// URLに ?admin=1 が付いている場合のみ「データ入力」タブを表示する
+if (new URLSearchParams(location.search).has('admin')) {
+  const editBtn = document.getElementById('edit-tab-btn');
+  if (editBtn) editBtn.style.display = '';
+}
+// URLで店舗が指定されていれば、その店舗を開いた状態にしておく
+// 例：?studio=axiom（平尾アクシオム）、?studio=takamiya（高宮）
+(function initStudioFromUrl() {
+  const s = studioFromUrl();
+  if (!s) return;
+  currentStudio = s;
+  document.querySelectorAll('.studio-tabs button').forEach(b => {
+    b.classList.toggle('active', b.dataset.studio === s);
+  });
+})();
+// 「対象月」（お知らせ欄の見出し用）を常に実際の今月に初期化する
+(function initDefaultMonth() {
+  const now = new Date();
+  const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+  const tmInput = document.getElementById('target-month');
+  if (tmInput) tmInput.value = ym;
+})();
+classes = [];
+noticeData = { catch: '', closed: '', programs: [] };
+eventDetails = [];
+gsiInit();
+renderColorFilterBar();
+publicLoadAll();
+</script>
+</body>
+</html>
