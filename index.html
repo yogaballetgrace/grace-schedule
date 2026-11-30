@@ -1482,7 +1482,7 @@
     <div class="month-selector">
       <label>対象月：</label>
       <input type="month" id="target-month" value="2025-06" onchange="updateMonth()">
-      <span style="margin-left:14px;font-size:11px;color:#bbb;">ver. 2026-11-27a</span>
+      <span style="margin-left:14px;font-size:11px;color:#bbb;">ver. 2026-11-30a</span>
     </div>
   </div>
 
@@ -3449,7 +3449,13 @@ function makeSelectCell(i, field, options, val) {
 function makeTimeCell(i, field, val) {
   const td = document.createElement('td');
   td.style.cssText = 'white-space:nowrap;min-width:104px;';
-  const [curH, curM] = String(val || '10:00').split(':');
+  // シートには "9:40" のように0なしで入っていることがある。
+  // 選択肢は "09" なので、桁を揃えてから選ぶ（揃えないと先頭の "06" が選ばれたように見え、
+  // そのまま保存すると時刻が壊れる）。
+  const pad = s => /^\d{1,2}$/.test(String(s || '').trim()) ? String(Number(s)).padStart(2, '0') : '';
+  const parts = String(val || '').split(':');
+  const curH = pad(parts[0]);
+  const curM = pad(parts[1]);
 
   const selH = document.createElement('select');
   const selM = document.createElement('select');
@@ -3457,22 +3463,27 @@ function makeTimeCell(i, field, val) {
   selH.style.cssText = styleCss;
   selM.style.cssText = styleCss;
 
-  for (let h = 6; h <= 23; h++) {
-    const hh = String(h).padStart(2, '0');
+  const addOpt = (sel, v, label) => {
     const opt = document.createElement('option');
-    opt.value = hh; opt.textContent = hh;
-    if (hh === curH) opt.selected = true;
-    selH.appendChild(opt);
-  }
-  for (let m = 0; m < 60; m += 5) {
-    const mm = String(m).padStart(2, '0');
-    const opt = document.createElement('option');
-    opt.value = mm; opt.textContent = mm;
-    if (mm === curM) opt.selected = true;
-    selM.appendChild(opt);
-  }
+    opt.value = v; opt.textContent = label;
+    sel.appendChild(opt);
+  };
+  const hours = []; for (let h = 6; h <= 23; h++) hours.push(String(h).padStart(2, '0'));
+  const mins  = []; for (let m = 0; m < 60; m += 5) mins.push(String(m).padStart(2, '0'));
+  // 時刻が入っていない・壊れている行は「--」を出す（勝手に 06 などにしない）
+  if (!curH) addOpt(selH, '', '--');
+  else if (!hours.includes(curH)) addOpt(selH, curH, curH);   // 範囲外の時刻もそのまま残す
+  hours.forEach(hh => addOpt(selH, hh, hh));
+  if (!curM) addOpt(selM, '', '--');
+  else if (!mins.includes(curM)) addOpt(selM, curM, curM);    // 5分刻み以外もそのまま残す
+  mins.forEach(mm => addOpt(selM, mm, mm));
+  selH.value = curH;
+  selM.value = curM;
 
-  const apply = () => { classes[i][field] = `${selH.value}:${selM.value}`; };
+  // 時・分の両方がそろったときだけ書き換える（片方だけでは元の値を壊さない）
+  const apply = () => {
+    if (selH.value && selM.value) classes[i][field] = `${selH.value}:${selM.value}`;
+  };
   selH.onchange = apply;
   selM.onchange = apply;
 
